@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Residência">
+<title>Residência 2027</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#f5f7f7; --card:#fff; --ink:#1f2933; --muted:#64748b; --line:#e2e8f0;
+  --pri:#0f766e; --pri-soft:#ccfbf1; --warn:#b45309; --warn-soft:#fef3c7;
+  --bad:#b91c1c; --bad-soft:#fee2e2; --good:#15803d; --good-soft:#dcfce7;
+  --info:#1d4ed8; --info-soft:#dbeafe; --r:12px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0f1417; --card:#182026; --ink:#e5e9ec; --muted:#94a3b8; --line:#2a353d;
+    --pri:#2dd4bf; --pri-soft:#123c38; --warn:#fbbf24; --warn-soft:#3b2f12;
+    --bad:#f87171; --bad-soft:#3b1a1a; --good:#4ade80; --good-soft:#143322; --info:#93c5fd; --info-soft:#172a46; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--pri)}
+.app{display:flex;min-height:100vh}
+nav.side{width:210px;flex:none;background:var(--card);border-right:1px solid var(--line);padding:16px 10px;position:sticky;top:0;height:100vh;overflow:auto}
+nav.side .brand{font-weight:700;font-size:17px;padding:4px 10px 14px;color:var(--pri)}
+nav .tab{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:9px 10px;border-radius:9px;cursor:pointer;text-align:left}
+nav .tab:hover{background:var(--bg)}
+nav .tab.on{background:var(--pri-soft);color:var(--pri);font-weight:600}
+nav .tab .ic{width:22px;text-align:center}
+nav .tab.mais{display:none}
+#maisPanel{display:none}
+nav .badge{margin-left:auto;background:var(--bad);color:#fff;border-radius:99px;font-size:11px;padding:0 6px;font-weight:600}
+main{flex:1;min-width:0;padding:20px 24px 100px;max-width:980px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.stat .v{font-size:24px;font-weight:700}
+.stat .l{color:var(--muted);font-size:13px}
+.btn{border:1px solid var(--line);background:var(--card);padding:8px 14px;border-radius:9px;cursor:pointer;min-height:38px}
+.btn:hover{border-color:var(--pri)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+@media (prefers-color-scheme: dark){.btn.pri{color:#06201d}}
+.btn.sm{padding:4px 10px;min-height:30px;font-size:13px}
+.btn.bad{color:var(--bad)}
+.btn.on{background:var(--pri-soft);border-color:var(--pri);color:var(--pri);font-weight:600}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+input,select,textarea{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:8px 10px;min-height:38px}
+textarea{min-height:90px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.f{flex:1;min-width:120px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+.pill.good{background:var(--good-soft);color:var(--good);border-color:transparent}
+.pill.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.pill.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.pill.info{background:var(--info-soft);color:var(--info);border-color:transparent}
+.pill.pri{background:var(--pri-soft);color:var(--pri);border-color:transparent}
+.items{list-style:none;margin:0;padding:0}
+.item{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.item .chk{width:26px;height:26px;flex:none;border-radius:8px;border:2px solid var(--line);background:var(--card);cursor:pointer;display:grid;place-items:center;font-size:15px;margin-top:1px}
+.item.done .chk{background:var(--good);border-color:var(--good);color:#fff}
+.item.done .t{text-decoration:line-through;color:var(--muted)}
+.item .body{flex:1;min-width:0}
+.item .t{font-weight:600}
+.item .d{color:var(--muted);font-size:13px}
+.item .min{color:var(--muted);font-size:13px;white-space:nowrap}
+.alert{padding:10px 12px;border-radius:10px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start}
+.alert.bad{background:var(--bad-soft)} .alert.warn{background:var(--warn-soft)} .alert.good{background:var(--good-soft)} .alert.info{background:var(--info-soft)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 6px;border-top:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;border-top:0}
+.tbl{overflow-x:auto}
+.bar{height:9px;background:var(--bg);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.bar>i{display:block;height:100%;background:var(--pri)}
+.bar.bad>i{background:var(--bad)} .bar.warn>i{background:var(--warn)} .bar.good>i{background:var(--good)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:99;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.show{opacity:1}
+.empty{color:var(--muted);text-align:center;padding:16px}
+.hide{display:none!important}
+details summary{cursor:pointer;color:var(--pri);font-weight:600}
+.phase{display:flex;gap:4px;margin:8px 0}
+.phase div{flex:1;padding:6px;border-radius:8px;background:var(--bg);font-size:12px;text-align:center;border:1px solid var(--line)}
+.phase div.on{background:var(--pri);color:#fff;border-color:var(--pri);font-weight:600}
+@media (prefers-color-scheme: dark){.phase div.on{color:#06201d}}
+.chart{width:100%;height:auto}
+.err-row{display:grid;grid-template-columns:1fr 170px 1fr 36px;gap:6px;margin-bottom:6px}
+@media (max-width:860px){
+  nav .tab.mais{display:flex}
+  nav.side{position:fixed;bottom:0;top:auto;left:0;right:0;width:auto;height:auto;display:flex;overflow-x:auto;padding:6px 4px calc(6px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--line);z-index:50;gap:2px}
+  nav.side .brand{display:none}
+  nav .tab{flex-direction:column;gap:1px;font-size:11px;padding:5px 8px;min-width:64px;align-items:center;text-align:center;position:relative}
+  nav .tab .ic{font-size:18px}
+  nav .badge{position:absolute;top:0;right:6px;margin:0}
+  nav .tab{flex:1;min-width:0}
+  nav .tab.extra{display:none}
+  #maisPanel{position:fixed;left:8px;right:8px;bottom:calc(72px + env(safe-area-inset-bottom));background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.18);padding:8px;display:none;grid-template-columns:repeat(3,1fr);gap:4px;z-index:60}
+  body.menu #maisPanel{display:grid}
+  #maisPanel .tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;padding:12px 4px;position:relative;border:0;background:none;border-radius:10px;cursor:pointer}
+  #maisPanel .tab.on{background:var(--pri-soft);color:var(--pri);font-weight:600}
+  #maisPanel .badge{position:absolute;top:4px;right:18%;background:var(--bad);color:#fff;border-radius:99px;font-size:11px;padding:0 6px;font-weight:600}
+  nav .tab{-webkit-tap-highlight-color:transparent}
+  #maisPanel .tab .ic{font-size:22px}
+  main{padding:16px 14px 110px}
+  .err-row{grid-template-columns:1fr 1fr 40px}
+  .err-row .eNota{grid-column:1/-1}
+  .err-row .btn{grid-row:1;grid-column:3}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="side" id="nav"></nav>
+  <main id="main"></main>
+</div>
+<div id="maisPanel"></div>
+<div class="toast" id="toast"></div>
+<script>
+'use strict';
+/* ================== Constantes ================== */
+const APP_VERSION = '0.1';
+const KEY = 'residencia2027';
+const AREAS = ['Clínica Médica','Cirurgia','Ginecologia e Obstetrícia','Pediatria','Preventiva'];
+const AREA_CURTA = {'Clínica Médica':'Clínica','Cirurgia':'Cirurgia','Ginecologia e Obstetrícia':'GO','Pediatria':'Pediatria','Preventiva':'Preventiva'};
+const ERR_TYPES = {
+  falta:{label:'Falta de conhecimento', conteudo:true},
+  naofixado:{label:'Conhecimento não fixado', conteudo:true},
+  interpretacao:{label:'Interpretação', conteudo:false},
+  desatencao:{label:'Desatenção', conteudo:false},
+  chute:{label:'Chute', conteudo:true}
+};
+const TABS = [
+  {id:'hoje',ic:'☀️',nome:'Hoje'},
+  {id:'registrar',ic:'✍️',nome:'Registrar'},
+  {id:'revisoes',ic:'🔁',nome:'Revisões'},
+  {id:'desempenho',ic:'📈',nome:'Desempenho'},
+  {id:'simulados',ic:'📝',nome:'Simulados'},
+  {id:'plano',ic:'🗓️',nome:'Plano'},
+  {id:'alertas',ic:'🚨',nome:'Alertas'},
+  {id:'armadilhas',ic:'⚠️',nome:'Armadilhas'},
+  {id:'config',ic:'⚙️',nome:'Config'}
+];
+const TEMPOS = [{m:30,l:'30 min'},{m:60,l:'1h'},{m:120,l:'2h'},{m:240,l:'4h ou mais'}];
+
+/* ================== Datas ================== */
+const pad = n => String(n).padStart(2,'0');
+const iso = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d); };
+const today = () => iso(new Date());
+const addDays = (s,n) => { const d = parse(s); d.setDate(d.getDate()+n); return iso(d); };
+const diff = (a,b) => Math.round((parse(a)-parse(b))/864e5); // a - b em dias
+const br = s => { if(!s) return '—'; const [y,m,d] = s.split('-'); return d+'/'+m+'/'+y; };
+const brCurto = s => { if(!s) return '—'; const [,m,d] = s.split('-'); return d+'/'+m; };
+const DIAS = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const extenso = s => { const d = parse(s); return DIAS[d.getDay()]+', '+d.getDate()+' de '+MESES[d.getMonth()]; };
+
+/* ================== Utilidades ================== */
+const uid = () => Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const pct = (c,q) => q ? Math.round(100*c/q) : null;
+const $ = sel => document.querySelector(sel);
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),2400); }
+function nivelPill(n){ return '<span class="pill '+(n==3?'bad':n==2?'warn':'')+'">'+(n==3?'Alta':n==2?'Média':'Baixa')+'</span>'; }
+function pctPill(p){ if(p==null) return '<span class="pill">sem dados</span>'; return '<span class="pill '+(p>=80?'good':p>=65?'info':p>=55?'warn':'bad')+'">'+p+'%</span>'; }
+function barCls(p){ return p==null?'':p>=80?'good':p>=65?'':p>=55?'warn':'bad'; }
+
+/* ================== Estado ================== */
+let S;
+function estadoVazio(){
+  return {
+    v:1,
+    settings:{ examDate:'2027-10-17', examName:'ENAMED 2027', phases:{pre:'2026-12-01',base:'2027-03-01',cons:'2027-07-01',final:'2027-09-01'}, ankiMin:15 },
+    topics:[], sessions:[], errors:[], traps:[], sims:[], days:{}, ui:{tab:'hoje'}, exemplo:false
+  };
+}
+function load(){
+  try{ const raw = localStorage.getItem(KEY); if(raw){ S = Object.assign(estadoVazio(), JSON.parse(raw)); return; } }catch(e){ console.error(e); }
+  S = gerarExemplo();
+  save();
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast('Não consegui salvar: '+e.message); } }
+
+/* ================== Fases ================== */
+function faseDe(dia){
+  const p = S.settings.phases;
+  if(dia >= p.final) return 'final';
+  if(dia >= p.cons) return 'cons';
+  if(dia >= p.base) return 'base';
+  return 'pre';
+}
+const FASE_NOME = {pre:'Pré-temporada',base:'Base',cons:'Consolidação',final:'Reta final'};
+const FASE_DESC = {
+  pre:'Leve: diagnóstico com 10–20 questões mistas por dia, Anki em dia e mapear suas anotações. Nada de aula longa.',
+  base:'Teoria dos temas prioritários com questões logo depois. Questões antes da aula.',
+  cons:'Mais questões, revisão espaçada e caderno de erros. Aulas só para os buracos.',
+  final:'Provas antigas, simulados cronometrados e revisão das Armadilhas.'
+};
+
+/* ================== Estatísticas ================== */
+function topicById(id){ return S.topics.find(t=>t.id===id); }
+function statsTema(id){
+  let q=0,c=0,last=null;
+  for(const s of S.sessions) if(s.topicId===id){ q+=s.q; c+=s.c; if(!last||s.date>last) last=s.date; }
+  return {q,c,p:pct(c,q),last};
+}
+function statsArea(area, desde, ate){
+  let q=0,c=0,last=null;
+  for(const s of S.sessions){
+    const a = s.topicId ? (topicById(s.topicId)||{}).area : s.area;
+    if(a!==area) continue;
+    if(desde && s.date<desde) continue;
+    if(ate && s.date>ate) continue;
+    q+=s.q; c+=s.c; if(!last||s.date>last) last=s.date;
+  }
+  return {q,c,p:pct(c,q),last};
+}
+function statsGeral(desde){
+  let q=0,c=0,min=0;
+  for(const s of S.sessions){ if(desde && s.date<desde) continue; q+=s.q; c+=s.c; min+=(s.min||0); }
+  return {q,c,p:pct(c,q),min};
+}
+function diasEstudados(){
+  const set = new Set(S.sessions.map(s=>s.date));
+  for(const [d,day] of Object.entries(S.days)) if(day.items && day.items.some(i=>i.done)) set.add(d);
+  return set;
+}
+function sequencia(){
+  const set = diasEstudados(); let d = today(); let n = 0;
+  if(!set.has(d)) d = addDays(d,-1);
+  while(set.has(d)){ n++; d = addDays(d,-1); }
+  return n;
+}
+function erroRate(t){ const st = statsTema(t.id); return st.q ? 1 - st.c/st.q : 0.6; }
+function prioridade(t, dia){
+  dia = dia || today();
+  const err = erroRate(t);
+  let tempo;
+  if(!t.lastReview) tempo = 1;
+  else tempo = clamp(diff(dia, t.lastReview) / Math.max(1, t.interval||1), 0.1, 4);
+  return t.level * (err + 0.15) * tempo;
+}
+function revisoesDevidas(dia){
+  dia = dia || today();
+  return S.topics.filter(t=>t.nextReview && t.nextReview<=dia).sort((a,b)=>prioridade(b,dia)-prioridade(a,dia));
+}
+function temasFracos(){
+  return S.topics.filter(t=>{ const st=statsTema(t.id); return st.q>=5 && st.p<65; }).sort((a,b)=>prioridade(b)-prioridade(a));
+}
+function triagem(t){
+  const st = statsTema(t.id);
+  if(st.q>=10 && st.p>=80) return {k:'pular',txt:'Pular a aula: só questões e revisão',cls:'good'};
+  if(t.notes) return {k:'resumo',txt:'Ler seu resumo + questões (sem aula)',cls:'info'};
+  if(t.level===1) return {k:'raro',txt:'Tema raro: fica para semanas leves ou reta final',cls:''};
+  if(t.level===3 && (st.q===0 || st.p<65)) return {k:'assistir',txt:'Questões antes; se for mal, aula acelerada',cls:'bad'};
+  return {k:'questoes',txt:'Questões primeiro; aula só se errar muito',cls:'warn'};
+}
+function flashPendentes(){ return S.errors.filter(e=>ERR_TYPES[e.type] && ERR_TYPES[e.type].conteudo && !e.flash); }
+function armadilhas(){
+  const fromErr = S.errors.filter(e=>e.type==='interpretacao'||e.type==='desatencao').map(e=>({id:e.id,src:'erro',date:e.date,type:e.type,topicId:e.topicId,note:e.note,revisada:!!e.revisada}));
+  const manual = S.traps.map(t=>({id:t.id,src:'manual',date:t.date,type:'manual',topicId:t.topicId||null,note:t.note,revisada:!!t.revisada}));
+  return fromErr.concat(manual).sort((a,b)=>b.date.localeCompare(a.date));
+}
+
+/* ================== Revisão espaçada ================== */
+function aplicarSessao(s){
+  if(!s.topicId) return;
+  const t = topicById(s.topicId); if(!t) return;
+  const p = s.q ? s.c/s.q : 0;
+  const base = Math.max(2, t.interval||0);
+  let novo;
+  if(p>=0.85) novo = base*2.5; else if(p>=0.70) novo = base*1.8; else if(p>=0.55) novo = base*1.1; else novo = 2;
+  if(!t.lastReview && p<0.55) novo = 2;
+  novo = clamp(Math.round(novo),1,60);
+  if(!t.lastReview || s.date >= t.lastReview){
+    t.interval = novo; t.lastReview = s.date; t.nextReview = addDays(s.date, novo); t.studied = true;
+  }
+}
+function aplicarErro(e){
+  if(!ERR_TYPES[e.type] || !ERR_TYPES[e.type].conteudo || !e.topicId) return;
+  const t = topicById(e.topicId); if(!t) return;
+  const alvo = addDays(e.date > today() ? e.date : today(), 1);
+  if(!t.nextReview || t.nextReview > alvo) t.nextReview = alvo;
+}
+
+/* ================== Montagem do dia ================== */
+function montarDia(minutos, dia){
+  dia = dia || today();
+  const antigo = S.days[dia];
+  // desfaz redistribuição anterior (se o tempo foi trocado)
+  if(antigo && antigo.shifted) for(const sh of antigo.shifted){ const t=topicById(sh.id); if(t && t.nextReview===sh.to) t.nextReview = sh.from; }
+  const feitos = new Set(antigo ? antigo.items.filter(i=>i.done).map(i=>i.key) : []);
+  const fase = faseDe(dia);
+  let rest = minutos;
+  const items = [];
+  const usados = new Set();
+  const add = (it) => { items.push(it); rest -= it.min; };
+
+  // 1. Anki
+  const ankiMin = minutos>=60 ? (S.settings.ankiMin||15) : 10;
+  const fp = flashPendentes().length;
+  add({key:'anki',type:'anki',min:ankiMin,label:'Anki: revisões do dia',desc: fp ? fp+' erro(s) de conteúdo esperando virar flashcard (veja em Armadilhas → Flashcards).' : 'Só as revisões, sem exagerar nos cards novos.'});
+
+  // 2. Revisões devidas
+  const devidas = revisoesDevidas(dia);
+  const sobra = [];
+  for(const t of devidas){
+    if(rest >= 20){ const st=statsTema(t.id); add({key:'rev:'+t.id,type:'rev',topicId:t.id,min:20,label:'Revisar: '+t.name,desc:t.area+' · '+(st.q?st.p+'% de acerto':'sem questões ainda')+' · '+(t.nextReview<dia?'atrasada '+diff(dia,t.nextReview)+' dia(s)':'vence hoje')+'. Faça 10–15 questões e registre.'}); usados.add(t.id); }
+    else sobra.push(t);
+  }
+  // redistribui o que não coube
+  const shifted = [];
+  if(sobra.length){
+    const porDia = Math.max(2, Math.floor(minutos/20) - 1);
+    sobra.forEach((t,i)=>{ const to = addDays(dia, 1 + Math.floor(i/porDia)); shifted.push({id:t.id,from:t.nextReview,to}); t.nextReview = to; });
+  }
+  const muitasAtrasadas = devidas.filter(t=>t.nextReview<dia || shifted.some(s=>s.id===t.id && s.from<dia)).length >= 4;
+
+  // 3. Diagnóstico (pré-temporada)
+  if(fase==='pre' && rest>=25) add({key:'diag',type:'diag',min:25,label:'Diagnóstico: 15 questões mistas',desc:'No CAPIMED, todas as áreas misturadas. Registre como "Diagnóstico (misto)" por área.'});
+
+  // 4. Temas fracos (até 2)
+  let nf=0;
+  for(const t of temasFracos()){
+    if(nf>=2 || rest<30) break;
+    if(usados.has(t.id)) continue;
+    const st = statsTema(t.id);
+    add({key:'fraco:'+t.id,type:'fraco',topicId:t.id,min:30,label:'Tema fraco: '+t.name,desc:t.area+' · '+st.p+'% em '+st.q+' questões. 15–20 questões + revisar o erro de cada uma.'});
+    usados.add(t.id); nf++;
+  }
+
+  // 5. Tema novo
+  let novoInfo = null;
+  if(!muitasAtrasadas && rest>=45){
+    const novos = S.topics.filter(t=>!t.studied && !usados.has(t.id));
+    const naoRaros = novos.filter(t=>t.level>1);
+    const pool = (naoRaros.length?naoRaros:novos).sort((a,b)=>prioridade(b,dia)-prioridade(a,dia));
+    if(pool.length){
+      const t = pool[0]; const tr = triagem(t);
+      add({key:'novo:'+t.id,type:'novo',topicId:t.id,min:45,label:'Tema novo: '+t.name,desc:t.area+' · '+tr.txt+'. Regra: questões ANTES da aula.' + (fase==='pre'?' (Pré-temporada: só leitura leve + questões.)':'')});
+      usados.add(t.id);
+    }
+  } else if(muitasAtrasadas) novoInfo = 'Muitas revisões atrasadas: hoje sem tema novo.';
+
+  // 6. Mapear anotações (pré-temporada)
+  if(fase==='pre' && rest>=10) add({key:'mapear',type:'mapear',min:10,label:'Mapear anotações',desc:'Marque em Plano quais temas já têm anotação sua no Drive.'});
+
+  // 7. Questões extras
+  if(rest>=15){
+    const n = Math.min(60, Math.round(rest/2.5/5)*5);
+    if(n>=5) add({key:'extra',type:'extra',min:rest,label:'Questões extras: '+n+' questões',desc:'Mistas, puxando pelas áreas mais fracas. Registre depois.'});
+  }
+
+  items.forEach(i=>{ if(feitos.has(i.key)) i.done = true; });
+  S.days[dia] = {time:minutos, items, shifted, nota:novoInfo, sobra:sobra.length};
+  save();
+}
+function marcarFeitoPorTema(topicId, dia){
+  const d = S.days[dia]; if(!d) return;
+  for(const i of d.items) if(i.topicId===topicId) i.done = true;
+}
+function marcarDiag(dia){ const d=S.days[dia]; if(!d) return; for(const i of d.items) if(i.type==='diag'||i.type==='extra') { i.done=true; break; } }
+
+/* ================== Alertas ================== */
+function gerarAlertas(){
+  const A = []; const hoje = today();
+  const g = statsGeral();
+  if(!S.sessions.length){ A.push({cls:'info',ic:'🧭',t:'Ainda sem dados. Comece pelo diagnóstico: 15 questões mistas e registre.'}); }
+  // revisões atrasadas
+  const atras = S.topics.filter(t=>t.nextReview && t.nextReview<hoje).length;
+  if(atras>=4) A.push({cls:'bad',ic:'⏰',t:atras+' revisões atrasadas. Hoje: só revisões, sem tema novo.'});
+  else if(atras>0) A.push({cls:'warn',ic:'⏰',t:atras+' revisão(ões) atrasada(s). Comece por elas.'});
+  // dias sem estudar
+  const set = diasEstudados(); let semEstudo = 0; let d = addDays(hoje,-1);
+  while(!set.has(d) && semEstudo<60 && S.sessions.length){ semEstudo++; d = addDays(d,-1); }
+  if(semEstudo>=2) A.push({cls:'warn',ic:'🪑',t:'Você está há '+semEstudo+' dias sem registrar estudo. Hoje vale até 30 minutos.'});
+  // áreas abaixo da média
+  if(g.q>=40){
+    for(const a of AREAS){
+      const st = statsArea(a);
+      if(st.q>=15 && st.p <= g.p-10) A.push({cls:'bad',ic:'📉',t:a+': '+st.p+'% de acerto, '+(g.p-st.p)+' pontos abaixo da sua média.'});
+    }
+  }
+  // tempo sem praticar a área
+  if(S.sessions.length){
+    for(const a of AREAS){
+      const st = statsArea(a);
+      if(!st.last) A.push({cls:'warn',ic:'🕳️',t:'Você ainda não registrou questões de '+a+'.'});
+      else { const n = diff(hoje, st.last); if(n>=7) A.push({cls:'warn',ic:'🕳️',t:'Você não faz questões de '+a+' há '+n+' dias.'}); }
+    }
+  }
+  // evolução no mês
+  const m1 = addDays(hoje,-30), m2 = addDays(hoje,-60);
+  for(const a of AREAS){
+    const ag = statsArea(a, m1), an = statsArea(a, m2, addDays(m1,-1));
+    if(ag.q>=15 && an.q>=15){
+      if(ag.p - an.p >= 8) A.push({cls:'good',ic:'👏',t:a+' subiu de '+an.p+'% para '+ag.p+'% no último mês. 👏'});
+      else if(an.p - ag.p >= 8) A.push({cls:'bad',ic:'🔻',t:a+' caiu de '+an.p+'% para '+ag.p+'% no último mês.'});
+    }
+  }
+  // tipos de erro
+  const errs = S.errors.filter(e=>e.date>=addDays(hoje,-60));
+  if(errs.length>=8){
+    const at = errs.filter(e=>e.type==='desatencao').length, it = errs.filter(e=>e.type==='interpretacao').length, ch = errs.filter(e=>e.type==='chute').length;
+    const pa = Math.round(100*at/errs.length), pi = Math.round(100*it/errs.length), pc = Math.round(100*ch/errs.length);
+    if(pa>=20) A.push({cls:'warn',ic:'👀',t:'Erros por desatenção são '+pa+'% dos seus erros: leia o enunciado até o fim.'});
+    if(pi>=20) A.push({cls:'warn',ic:'🧩',t:'Erros de interpretação são '+pi+'% dos seus erros: grife o que a questão pede antes das alternativas.'});
+    if(pc>=15) A.push({cls:'warn',ic:'🎲',t:'Chutes são '+pc+'% dos seus erros: esses temas precisam de flashcard.'});
+  }
+  // temas muito fracos
+  const piores = S.topics.map(t=>({t,st:statsTema(t.id)})).filter(x=>x.st.q>=10 && x.st.p<50).sort((a,b)=>a.st.p-b.st.p).slice(0,3);
+  for(const x of piores) A.push({cls:'bad',ic:'🎯',t:x.t.name+' ('+AREA_CURTA[x.t.area]+'): '+x.st.p+'% em '+x.st.q+' questões. Prioridade máxima.'});
+  // flashcards pendentes
+  const fp = flashPendentes().length;
+  if(fp>=3) A.push({cls:'info',ic:'🃏',t:fp+' erros de conteúdo ainda sem flashcard no Anki.'});
+  // ritmo
+  const r = ritmo();
+  if(r.restantes>0 && r.semanas>0 && faseDe(hoje)!=='pre' && r.feitos4 < r.necessario*0.8) A.push({cls:'warn',ic:'🐢',t:'Ritmo: '+r.feitos4.toFixed(1)+' temas novos/semana; precisa de '+r.necessario.toFixed(1)+'. O plano já redistribuiu.'});
+  // simulado
+  const ult = S.sims.slice().sort((a,b)=>b.date.localeCompare(a.date))[0];
+  if(ult){ const st = simTotal(ult); if(ult.cutoff && st.p < ult.cutoff) A.push({cls:'bad',ic:'📝',t:'Último simulado ('+ult.name+'): '+st.p+'%, '+(ult.cutoff-st.p)+' pontos abaixo do corte.'}); else if(ult.cutoff) A.push({cls:'good',ic:'📝',t:'Último simulado ('+ult.name+'): '+st.p+'%, acima do corte de '+ult.cutoff+'%.'}); }
+  // prova chegando + armadilhas
+  const ate = diff(S.settings.examDate, hoje);
+  const naoRev = armadilhas().filter(a=>!a.revisada).length;
+  if(ate>=0 && ate<=14 && naoRev) A.push({cls:'bad',ic:'⚠️',t:'Faltam '+ate+' dias para a prova: revise suas '+naoRev+' armadilhas.'});
+  // sequência
+  const seq = sequencia();
+  if(seq>=3) A.push({cls:'good',ic:'🔥',t:seq+' dias seguidos estudando. Mantenha a sequência!'});
+  return A;
+}
+
+/* ================== Ritmo / Plano ================== */
+function ritmo(){
+  const hoje = today();
+  const restantes = S.topics.filter(t=>!t.studied && t.level>1).length;
+  const limite = S.settings.phases.final > hoje ? S.settings.phases.final : S.settings.examDate;
+  const inicio = hoje > S.settings.phases.base ? hoje : S.settings.phases.base;
+  const semanas = Math.max(0, diff(limite, inicio)/7);
+  const necessario = semanas>0 ? restantes/semanas : restantes;
+  const desde = addDays(hoje,-28);
+  const primeiros = {};
+  for(const s of S.sessions){ if(s.topicId && (!primeiros[s.topicId] || s.date<primeiros[s.topicId])) primeiros[s.topicId]=s.date; }
+  const feitos4 = Object.values(primeiros).filter(d=>d>=desde).length/4;
+  return {restantes, semanas, necessario, feitos4};
+}
+function simTotal(sim){ let q=0,c=0; for(const a of AREAS){ const x=sim.areas[a]; if(x){ q+=+x.q||0; c+=+x.c||0; } } return {q,c,p:pct(c,q)||0}; }
+
+/* ================== Navegação ================== */
+function go(tab, extra){ S.ui.tab = tab; S.ui.extra = extra||null; save(); render(); window.scrollTo(0,0); }
+const MAIS = ['simulados','plano','alertas','armadilhas','config'];
+function renderNav(){
+  document.body.classList.remove('menu');
+  const atras = S.topics.filter(t=>t.nextReview && t.nextReview<=today()).length;
+  const alertasBad = gerarAlertas().filter(a=>a.cls==='bad').length;
+  $('#nav').innerHTML = '<div class="brand">🩺 Residência 2027</div>' + TABS.map(t=>{
+    let b = '';
+    if(t.id==='revisoes' && atras) b = '<span class="badge">'+atras+'</span>';
+    if(t.id==='alertas' && alertasBad) b = '<span class="badge">'+alertasBad+'</span>';
+    return '<button class="tab '+(S.ui.tab===t.id?'on':'')+(MAIS.includes(t.id)?' extra':'')+'" data-tab="'+t.id+'"><span class="ic">'+t.ic+'</span><span>'+t.nome+'</span>'+b+'</button>';
+  }).join('') + '<button class="tab mais '+(MAIS.includes(S.ui.tab)?'on':'')+'" data-act="mais"><span class="ic">☰</span><span>Mais</span>'+(alertasBad?'<span class="badge">'+alertasBad+'</span>':'')+'</button>';
+  $('#maisPanel').innerHTML = TABS.filter(t=>MAIS.includes(t.id)).map(t=>'<button class="tab '+(S.ui.tab===t.id?'on':'')+'" data-tab="'+t.id+'"><span class="ic">'+t.ic+'</span><span>'+t.nome+'</span>'+(t.id==='alertas'&&alertasBad?'<span class="badge">'+alertasBad+'</span>':'')+'</button>').join('');
+}
+function render(){
+  renderNav();
+  const f = VIEWS[S.ui.tab] || VIEWS.hoje;
+  $('#main').innerHTML = f();
+  if(AFTER[S.ui.tab]) AFTER[S.ui.tab]();
+}
+document.addEventListener('click', e=>{
+  if(document.body.classList.contains('menu') && !e.target.closest('#maisPanel') && !e.target.closest('[data-act=mais]')) document.body.classList.remove('menu');
+  const tab = e.target.closest('[data-tab]'); if(tab){ go(tab.dataset.tab); return; }
+  const a = e.target.closest('[data-act]'); if(a){ const fn = ACTS[a.dataset.act]; if(fn){ e.preventDefault(); fn(a.dataset, a); } }
+});
+document.addEventListener('change', e=>{
+  const a = e.target.closest('[data-chg]'); if(a){ const fn = ACTS[a.dataset.chg]; if(fn) fn(a.dataset, a); }
+});
+
+function optsTemas(sel, incluirMisto){
+  let h = incluirMisto ? '<optgroup label="Sem tema específico">'+AREAS.map(a=>'<option value="area:'+esc(a)+'"'+(sel==='area:'+a?' selected':'')+'>Diagnóstico/misto: '+esc(a)+'</option>').join('')+'</optgroup>' : '';
+  for(const a of AREAS){
+    const ts = S.topics.filter(t=>t.area===a).sort((x,y)=>x.name.localeCompare(y.name,'pt'));
+    if(!ts.length) continue;
+    h += '<optgroup label="'+esc(a)+'">'+ts.map(t=>'<option value="'+t.id+'"'+(sel===t.id?' selected':'')+'>'+esc(t.name)+'</option>').join('')+'</optgroup>';
+  }
+  return h;
+}
+function optsErro(sel){ return Object.entries(ERR_TYPES).map(([k,v])=>'<option value="'+k+'"'+(sel===k?' selected':'')+'>'+v.label+'</option>').join(''); }
+
+/* ================== Telas ================== */
+const VIEWS = {}, AFTER = {}, ACTS = {};
+ACTS.mais = () => document.body.classList.toggle('menu');
+
+/* ---------- Hoje ---------- */
+VIEWS.hoje = () => {
+  const dia = today(); const fase = faseDe(dia); const d = S.days[dia];
+  const falta = diff(S.settings.examDate, dia);
+  const alertas = gerarAlertas().filter(a=>a.cls!=='good').slice(0,3);
+  let h = '<h1>Hoje</h1><p class="sub">'+extenso(dia)+' · <b>'+FASE_NOME[fase]+'</b>'+(falta>=0?' · faltam <b>'+falta+'</b> dias para o '+esc(S.settings.examName):'')+'</p>';
+  if(S.exemplo) h += '<div class="alert info"><span>🧪</span><div class="small">Você está vendo <b>dados de exemplo</b>. Quando quiser usar de verdade, vá em <a href="#" data-tab="config">Config → Começar do zero</a>.</div></div>';
+  h += '<div class="card"><h2>Quanto tempo você tem hoje?</h2><div class="seg">'+TEMPOS.map(t=>'<button class="btn '+(d&&d.time===t.m?'on':'')+'" data-act="tempo" data-m="'+t.m+'">'+t.l+'</button>').join('')+'</div></div>';
+  if(d){
+    const tot = d.items.length, ok = d.items.filter(i=>i.done).length;
+    const minTot = d.items.reduce((s,i)=>s+i.min,0);
+    h += '<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Seu dia ('+minTot+' min)</h2><span class="pill '+(ok===tot?'good':'pri')+'">'+ok+'/'+tot+' feito'+(ok===tot?' 🎉':'')+'</span></div>';
+    h += '<div class="bar good" style="margin:10px 0 4px"><i style="width:'+(tot?100*ok/tot:0)+'%"></i></div>';
+    if(d.nota) h += '<div class="alert warn small" style="margin-top:10px"><span>⏰</span><div>'+esc(d.nota)+'</div></div>';
+    h += '<ul class="items">'+d.items.map((i,ix)=>'<li class="item '+(i.done?'done':'')+'"><button class="chk" data-act="toggle" data-ix="'+ix+'" aria-label="Marcar como feito">'+(i.done?'✓':'')+'</button><div class="body"><div class="t">'+esc(i.label)+'</div><div class="d">'+esc(i.desc)+'</div>'+((i.topicId||i.type==='diag'||i.type==='extra')&&!i.done?'<button class="btn sm" style="margin-top:6px" data-act="regDe" data-tid="'+(i.topicId||'')+'">Registrar questões</button>':'')+'</div><div class="min">'+i.min+' min</div></li>').join('')+'</ul>';
+    if(d.sobra) h += '<p class="small muted">'+d.sobra+' revisão(ões) não couberam hoje e foram espalhadas pelos próximos dias.</p>';
+    h += '</div>';
+  } else {
+    h += '<div class="card empty">Escolha o tempo acima e eu monto o seu dia: Anki → revisões atrasadas → temas fracos → tema novo.</div>';
+  }
+  if(alertas.length) h += '<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Alertas</h2><a href="#" data-tab="alertas" class="small">ver todos</a></div><div style="margin-top:10px">'+alertas.map(a=>'<div class="alert '+a.cls+'"><span>'+a.ic+'</span><div>'+esc(a.t)+'</div></div>').join('')+'</div></div>';
+  const g = statsGeral(addDays(dia,-6));
+  h += '<div class="grid"><div class="stat"><div class="v">'+sequencia()+' 🔥</div><div class="l">dias seguidos</div></div><div class="stat"><div class="v">'+g.q+'</div><div class="l">questões em 7 dias</div></div><div class="stat"><div class="v">'+(g.p??'—')+(g.p!=null?'%':'')+'</div><div class="l">acerto em 7 dias</div></div><div class="stat"><div class="v">'+revisoesDevidas().length+'</div><div class="l">revisões para hoje</div></div></div>';
+  return h;
+};
+ACTS.tempo = ds => { montarDia(+ds.m); render(); toast('Dia montado!'); };
+ACTS.toggle = ds => { const d = S.days[today()]; const i = d.items[+ds.ix]; i.done = !i.done; save(); render(); };
+ACTS.regDe = ds => go('registrar', {tid: ds.tid || null});
+
+/* ---------- Registrar ---------- */
+VIEWS.registrar = () => {
+  const ex = S.ui.extra || {};
+  const sel = ex.tid || (S.ui.lastTid || (S.topics[0]&&S.topics[0].id));
+  let h = '<h1>Registrar</h1><p class="sub">Depois de um bloco de questões: tema, questões, acertos e tempo. Os erros entram no caderno de erros.</p>';
+  h += '<div class="card"><h2>Bloco de questões</h2>';
+  h += '<div class="row"><div class="f" style="flex:2 1 260px"><label>Tema</label><select id="rTema">'+optsTemas(sel, true)+'</select></div><div class="f"><label>Data</label><input type="date" id="rData" value="'+today()+'"></div></div>';
+  h += '<div class="row" style="margin-top:10px"><div class="f"><label>Nº de questões</label><input type="number" min="1" inputmode="numeric" id="rQ" placeholder="ex.: 20"></div><div class="f"><label>Nº de acertos</label><input type="number" min="0" inputmode="numeric" id="rC" placeholder="ex.: 15"></div><div class="f"><label>Tempo (min)</label><input type="number" min="0" inputmode="numeric" id="rMin" placeholder="ex.: 40"></div></div>';
+  h += '<p class="small muted" style="margin:10px 0 4px">Acertou no chute? Conte como erro e registre como "Chute".</p>';
+  h += '<h2 style="margin-top:14px">Erros (opcional)</h2><div id="errList"></div><button class="btn sm" data-act="addErr">+ adicionar erro</button>';
+  h += '<div class="row" style="margin-top:16px"><button class="btn pri" data-act="salvarSessao">Salvar registro</button></div></div>';
+  h += '<div class="card"><h2>Colar linhas de registro</h2><p class="small muted" style="margin-top:-4px">Uma linha por erro, no formato <code>tema; tipo de erro; data</code>. Ex.: <code>Pré-eclâmpsia; desatenção; 18/12/2026</code>. Tipos: falta de conhecimento, não fixado, interpretação, desatenção, chute.</p><textarea id="linhas" placeholder="Pré-eclâmpsia; desatenção; 18/12/2026"></textarea><div class="row" style="margin-top:8px"><button class="btn" data-act="colarLinhas">Importar linhas</button></div><div id="linhasRes" class="small" style="margin-top:8px"></div></div>';
+  const recentes = S.sessions.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts).slice(0,15);
+  h += '<div class="card"><h2>Últimos registros</h2>'+(recentes.length?'<div class="tbl"><table><tr><th>Data</th><th>Tema</th><th>Questões</th><th>Acerto</th><th></th></tr>'+recentes.map(s=>{ const t = s.topicId?topicById(s.topicId):null; return '<tr><td>'+brCurto(s.date)+'</td><td>'+(t?esc(t.name):'<i>Misto: '+esc(s.area)+'</i>')+'</td><td>'+s.c+'/'+s.q+'</td><td>'+pctPill(pct(s.c,s.q))+'</td><td><button class="btn sm bad" data-act="delSessao" data-id="'+s.id+'">apagar</button></td></tr>'; }).join('')+'</table></div>':'<div class="empty">Nada registrado ainda.</div>')+'</div>';
+  return h;
+};
+AFTER.registrar = () => { S.ui.extra = null; };
+ACTS.addErr = () => {
+  const box = $('#errList'); const sel = $('#rTema').value;
+  const div = document.createElement('div'); div.className = 'err-row';
+  div.innerHTML = '<select class="eTema">'+optsTemas(sel.startsWith('area:')?'':sel,false)+'</select><select class="eTipo">'+optsErro('falta')+'</select><input class="eNota" placeholder="O que aprendi / armadilha (opcional)"><button class="btn sm bad" data-act="rmErr" aria-label="remover">✕</button>';
+  box.appendChild(div);
+};
+ACTS.rmErr = (ds, el) => el.closest('.err-row').remove();
+ACTS.salvarSessao = () => {
+  const tema = $('#rTema').value, data = $('#rData').value || today();
+  const q = parseInt($('#rQ').value,10), c = parseInt($('#rC').value,10), min = parseInt($('#rMin').value,10)||0;
+  if(!(q>0)) return toast('Informe o número de questões.');
+  if(!(c>=0) || c>q) return toast('Acertos precisam estar entre 0 e '+q+'.');
+  const s = {id:uid(), ts:Date.now(), date:data, q, c, min};
+  if(tema.startsWith('area:')) { s.topicId = null; s.area = tema.slice(5); s.kind='misto'; } else { s.topicId = tema; s.kind='tema'; S.ui.lastTid = tema; }
+  S.sessions.push(s); aplicarSessao(s);
+  let ne = 0;
+  document.querySelectorAll('#errList .err-row').forEach(r=>{
+    const e = {id:uid(), date:data, topicId:r.querySelector('.eTema').value, type:r.querySelector('.eTipo').value, note:r.querySelector('.eNota').value.trim(), flash:false};
+    S.errors.push(e); aplicarErro(e); ne++;
+  });
+  if(s.topicId) marcarFeitoPorTema(s.topicId, data); else marcarDiag(data);
+  save();
+  const t = s.topicId ? topicById(s.topicId) : null;
+  toast('Salvo: '+c+'/'+q+' ('+pct(c,q)+'%)'+(t?' · próxima revisão '+brCurto(t.nextReview):'')+(ne?' · '+ne+' erro(s)':''));
+  render();
+};
+ACTS.delSessao = ds => { if(!confirm('Apagar este registro?')) return; S.sessions = S.sessions.filter(s=>s.id!==ds.id); recalcularRevisoes(); save(); render(); };
+function recalcularRevisoes(){
+  for(const t of S.topics){ t.interval=0; t.lastReview=null; t.nextReview=null; t.studied = !!t.studiedManual; }
+  S.sessions.slice().sort((a,b)=>a.date.localeCompare(b.date)||a.ts-b.ts).forEach(aplicarSessao);
+  S.errors.forEach(e=>{ if(e.date>=addDays(today(),-3)) aplicarErro(e); });
+}
+function acharTema(txt){
+  const n = norm(txt); if(!n) return null;
+  let t = S.topics.find(t=>norm(t.name)===n); if(t) return t;
+  t = S.topics.find(t=>norm(t.name).includes(n) || n.includes(norm(t.name))); return t||null;
+}
+function acharTipo(txt){
+  const n = norm(txt);
+  if(n.includes('falta')) return 'falta';
+  if(n.includes('fixad')) return 'naofixado';
+  if(n.includes('interpret')) return 'interpretacao';
+  if(n.includes('desaten') || n.includes('atencao')) return 'desatencao';
+  if(n.includes('chut')) return 'chute';
+  return null;
+}
+function acharData(txt){
+  txt = (txt||'').trim(); if(!txt) return today();
+  if(norm(txt)==='hoje') return today();
+  if(norm(txt)==='ontem') return addDays(today(),-1);
+  let m = txt.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/);
+  if(m){ let y = m[3] ? +m[3] : new Date().getFullYear(); if(y<100) y+=2000; return y+'-'+pad(+m[2])+'-'+pad(+m[1]); }
+  m = txt.match(/^(\d{4})-(\d{2})-(\d{2})$/); if(m) return txt;
+  return null;
+}
+ACTS.colarLinhas = () => {
+  const linhas = $('#linhas').value.split('\n').map(l=>l.trim()).filter(Boolean);
+  let ok=0; const falhas=[];
+  for(const l of linhas){
+    const p = l.split(';').map(x=>x.trim());
+    const t = acharTema(p[0]), tipo = acharTipo(p[1]), data = acharData(p[2]);
+    if(!t || !tipo || !data){ falhas.push(esc(l)+' <span class="muted">('+(!t?'tema não encontrado':!tipo?'tipo de erro desconhecido':'data inválida')+')</span>'); continue; }
+    const e = {id:uid(), date:data, topicId:t.id, type:tipo, note:'', flash:false}; S.errors.push(e); aplicarErro(e); ok++;
+  }
+  save();
+  $('#linhasRes').innerHTML = '<b>'+ok+'</b> erro(s) importado(s).'+(falhas.length?'<br>Não reconheci:<br>'+falhas.join('<br>'):'');
+  if(ok) { $('#linhas').value = falhas.length ? '' : ''; toast(ok+' erro(s) importado(s)'); renderNav(); }
+};
+
+/* ---------- Revisões ---------- */
+VIEWS.revisoes = () => {
+  const dia = today();
+  const dev = revisoesDevidas(dia);
+  const prox = S.topics.filter(t=>t.nextReview && t.nextReview>dia).sort((a,b)=>a.nextReview.localeCompare(b.nextReview)).slice(0,25);
+  let h = '<h1>Revisões</h1><p class="sub">Fila automática, ordenada por prioridade (nível × % de erro × tempo desde a última revisão).</p>';
+  const linha = (t,showDue) => { const st=statsTema(t.id); const atraso = diff(dia,t.nextReview); return '<tr><td><b>'+esc(t.name)+'</b><div class="small muted">'+esc(t.area)+'</div></td><td>'+nivelPill(t.level)+'</td><td>'+pctPill(st.p)+'</td><td>'+(showDue?(atraso>0?'<span class="pill bad">'+atraso+'d atrasada</span>':'<span class="pill warn">hoje</span>'):brCurto(t.nextReview))+'<div class="small muted">intervalo '+(t.interval||0)+'d</div></td><td>'+prioridade(t,dia).toFixed(2)+'</td><td class="row" style="gap:4px"><button class="btn sm" data-act="regDe" data-tid="'+t.id+'">Registrar</button>'+(showDue?'<button class="btn sm" data-act="adiar" data-id="'+t.id+'">Adiar 1d</button>':'')+'</td></tr>'; };
+  h += '<div class="card"><h2>Para hoje ('+dev.length+')</h2>'+(dev.length?'<div class="tbl"><table><tr><th>Tema</th><th>Nível</th><th>Acerto</th><th>Vence</th><th>Prior.</th><th></th></tr>'+dev.map(t=>linha(t,true)).join('')+'</table></div>':'<div class="empty">Nenhuma revisão pendente. 🎉</div>')+'</div>';
+  h += '<div class="card"><h2>Próximas</h2>'+(prox.length?'<div class="tbl"><table><tr><th>Tema</th><th>Nível</th><th>Acerto</th><th>Data</th><th>Prior.</th><th></th></tr>'+prox.map(t=>linha(t,false)).join('')+'</table></div>':'<div class="empty">Nada agendado ainda.</div>')+'</div>';
+  h += '<div class="card small muted"><b>Como o intervalo muda:</b> ≥85% de acerto → intervalo × 2,5 · 70–84% → × 1,8 · 55–69% → × 1,1 · abaixo de 55% → volta em 2 dias. Máximo de 60 dias. Erro de conteúdo (falta, não fixado, chute) puxa o tema para o dia seguinte.</div>';
+  return h;
+};
+ACTS.adiar = ds => { const t = topicById(ds.id); t.nextReview = addDays(today(),1); save(); render(); toast('Adiado para amanhã'); };
+
+/* ---------- Desempenho ---------- */
+VIEWS.desempenho = () => {
+  const g = statsGeral();
+  let h = '<h1>Desempenho</h1><p class="sub">% de acerto por área e por tema, evolução semanal e horas estudadas.</p>';
+  h += '<div class="grid"><div class="stat"><div class="v">'+g.q+'</div><div class="l">questões no total</div></div><div class="stat"><div class="v">'+(g.p??'—')+(g.p!=null?'%':'')+'</div><div class="l">acerto geral</div></div><div class="stat"><div class="v">'+(g.min/60).toFixed(1).replace('.',',')+'h</div><div class="l">horas em questões</div></div><div class="stat"><div class="v">'+sequencia()+' 🔥</div><div class="l">dias seguidos</div></div></div><div style="height:14px"></div>';
+  h += '<div class="card"><h2>Por grande área</h2>'+AREAS.map(a=>{ const st=statsArea(a); const r=statsArea(a,addDays(today(),-30)); return '<div style="margin:10px 0"><div class="row" style="justify-content:space-between"><span><b>'+a+'</b> <span class="small muted">'+st.q+' questões</span></span><span>'+pctPill(st.p)+' <span class="small muted">últimos 30d: '+(r.p!=null?r.p+'%':'—')+'</span></span></div><div class="bar '+barCls(st.p)+'" style="margin-top:4px"><i style="width:'+(st.p||0)+'%"></i></div></div>'; }).join('')+'</div>';
+  h += '<div class="card"><h2>Evolução semanal</h2>'+graficoSemanal()+'</div>';
+  // erros por tipo
+  const tot = S.errors.length;
+  h += '<div class="card"><h2>Caderno de erros por tipo</h2>'+(tot?Object.entries(ERR_TYPES).map(([k,v])=>{ const n=S.errors.filter(e=>e.type===k).length; const p=Math.round(100*n/tot); return '<div style="margin:8px 0"><div class="row" style="justify-content:space-between"><span>'+v.label+'</span><span class="small">'+n+' ('+p+'%)</span></div><div class="bar '+(v.conteudo?'':'warn')+'"><i style="width:'+p+'%"></i></div></div>'; }).join(''):'<div class="empty">Nenhum erro registrado.</div>')+'</div>';
+  // temas
+  const ord = S.ui.ordTemas || 'pior';
+  let lista = S.topics.map(t=>({t,st:statsTema(t.id)}));
+  if(ord==='pior') lista = lista.filter(x=>x.st.q).sort((a,b)=>a.st.p-b.st.p);
+  else if(ord==='melhor') lista = lista.filter(x=>x.st.q).sort((a,b)=>b.st.p-a.st.p);
+  else lista = lista.sort((a,b)=>a.t.area.localeCompare(b.t.area)||a.t.name.localeCompare(b.t.name));
+  h += '<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Por tema</h2><div class="seg">'+[['pior','Piores'],['melhor','Melhores'],['area','Por área']].map(([k,l])=>'<button class="btn sm '+(ord===k?'on':'')+'" data-act="ordTemas" data-k="'+k+'">'+l+'</button>').join('')+'</div></div><div class="tbl" style="margin-top:10px"><table><tr><th>Tema</th><th>Área</th><th>Questões</th><th>Acerto</th><th>Última</th></tr>'+lista.map(x=>'<tr><td>'+esc(x.t.name)+'</td><td class="small">'+AREA_CURTA[x.t.area]+'</td><td>'+x.st.c+'/'+x.st.q+'</td><td>'+pctPill(x.st.p)+'</td><td class="small">'+brCurto(x.st.last)+'</td></tr>').join('')+'</table></div></div>';
+  return h;
+};
+ACTS.ordTemas = ds => { S.ui.ordTemas = ds.k; save(); render(); };
+function graficoSemanal(){
+  const N = 10; const hoje = parse(today());
+  const seg = new Date(hoje); seg.setDate(seg.getDate() - ((seg.getDay()+6)%7));
+  const semanas = [];
+  for(let i=N-1;i>=0;i--){ const ini = new Date(seg); ini.setDate(ini.getDate()-7*i); const a=iso(ini); const b=addDays(a,6); let q=0,c=0; for(const s of S.sessions) if(s.date>=a && s.date<=b){ q+=s.q; c+=s.c; } semanas.push({a,q,c,p:pct(c,q)}); }
+  const maxQ = Math.max(10, ...semanas.map(s=>s.q));
+  const W=640,H=220,pl=34,pr=34,pt=14,pb=30; const cw=(W-pl-pr)/N;
+  let svg = '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Questões e acerto por semana">';
+  for(const v of [0,50,100]){ const y = pt+(H-pt-pb)*(1-v/100); svg += '<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="currentColor" opacity=".12"/><text x="'+(W-pr+4)+'" y="'+(y+4)+'" font-size="11" fill="currentColor" opacity=".6">'+v+'%</text>'; }
+  semanas.forEach((s,i)=>{ const x = pl+i*cw; const bh = (H-pt-pb)*s.q/maxQ; svg += '<rect x="'+(x+cw*0.2)+'" y="'+(H-pb-bh)+'" width="'+(cw*0.6)+'" height="'+bh+'" rx="3" fill="var(--pri)" opacity=".28"><title>'+s.q+' questões</title></rect><text x="'+(x+cw/2)+'" y="'+(H-pb+16)+'" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">'+brCurto(s.a)+'</text>'; if(s.q) svg += '<text x="'+(x+cw/2)+'" y="'+(H-pb-bh-4)+'" font-size="10" text-anchor="middle" fill="currentColor" opacity=".55">'+s.q+'</text>'; });
+  const pts = semanas.map((s,i)=>s.p==null?null:[pl+i*cw+cw/2, pt+(H-pt-pb)*(1-s.p/100), s.p]).filter(Boolean);
+  if(pts.length>1) svg += '<polyline points="'+pts.map(p=>p[0]+','+p[1]).join(' ')+'" fill="none" stroke="var(--pri)" stroke-width="2.5"/>';
+  pts.forEach(p=>{ svg += '<circle cx="'+p[0]+'" cy="'+p[1]+'" r="4" fill="var(--pri)"><title>'+p[2]+'% de acerto</title></circle>'; });
+  svg += '<text x="'+pl+'" y="10" font-size="11" fill="currentColor" opacity=".6">barras = questões · linha = % de acerto</text></svg>';
+  return svg;
+}
+
+/* ---------- Simulados ---------- */
+VIEWS.simulados = () => {
+  let h = '<h1>Simulados</h1><p class="sub">Registre as notas por área e compare com a nota de corte.</p>';
+  h += '<div class="card"><h2>Novo simulado</h2><div class="row"><div class="f" style="flex:2 1 220px"><label>Nome</label><input id="sNome" placeholder="ex.: Simulado MedCof 1, ENARE 2025"></div><div class="f"><label>Data</label><input type="date" id="sData" value="'+today()+'"></div><div class="f"><label>Nota de corte (%)</label><input type="number" id="sCorte" min="0" max="100" placeholder="ex.: 75"></div></div>';
+  h += '<div class="tbl" style="margin-top:10px"><table><tr><th>Área</th><th>Questões</th><th>Acertos</th></tr>'+AREAS.map((a,i)=>'<tr><td>'+a+'</td><td><input type="number" min="0" inputmode="numeric" id="sq'+i+'"></td><td><input type="number" min="0" inputmode="numeric" id="sc'+i+'"></td></tr>').join('')+'</table></div><div class="row" style="margin-top:10px"><button class="btn pri" data-act="salvarSim">Salvar simulado</button></div></div>';
+  const sims = S.sims.slice().sort((a,b)=>b.date.localeCompare(a.date));
+  if(sims.length){
+    h += '<div class="card"><h2>Histórico</h2><div class="tbl"><table><tr><th>Data</th><th>Simulado</th><th>Total</th><th>Corte</th>'+AREAS.map(a=>'<th>'+AREA_CURTA[a]+'</th>').join('')+'<th></th></tr>'+sims.map(s=>{ const t=simTotal(s); const dc = s.cutoff? t.p - s.cutoff : null; return '<tr><td>'+brCurto(s.date)+'</td><td>'+esc(s.name)+'</td><td>'+pctPill(t.p)+'</td><td>'+(s.cutoff?s.cutoff+'% <span class="pill '+(dc>=0?'good':'bad')+'">'+(dc>=0?'+':'')+dc+'</span>':'—')+'</td>'+AREAS.map(a=>{ const x=s.areas[a]; return '<td>'+(x&&+x.q?pctPill(pct(+x.c,+x.q)):'—')+'</td>'; }).join('')+'<td><button class="btn sm bad" data-act="delSim" data-id="'+s.id+'">apagar</button></td></tr>'; }).join('')+'</table></div></div>';
+    if(sims.length>1){ const W=640,H=160,p=30; const ord = sims.slice().reverse(); const xs = i=> p + (W-2*p)*(ord.length===1?0.5:i/(ord.length-1)); const ys = v=> H-p - (H-2*p)*v/100;
+      let svg = '<svg class="chart" viewBox="0 0 '+W+' '+H+'">'; for(const v of [50,75,100]) svg += '<line x1="'+p+'" x2="'+(W-p)+'" y1="'+ys(v)+'" y2="'+ys(v)+'" stroke="currentColor" opacity=".12"/><text x="2" y="'+(ys(v)+4)+'" font-size="11" fill="currentColor" opacity=".6">'+v+'%</text>';
+      svg += '<polyline fill="none" stroke="var(--pri)" stroke-width="2.5" points="'+ord.map((s,i)=>xs(i)+','+ys(simTotal(s).p)).join(' ')+'"/>';
+      const cuts = ord.map((s,i)=>s.cutoff?[xs(i),ys(s.cutoff)]:null).filter(Boolean); if(cuts.length>1) svg += '<polyline fill="none" stroke="var(--bad)" stroke-dasharray="5 4" stroke-width="1.5" points="'+cuts.map(c=>c.join(',')).join(' ')+'"/>';
+      ord.forEach((s,i)=>{ svg += '<circle cx="'+xs(i)+'" cy="'+ys(simTotal(s).p)+'" r="4" fill="var(--pri)"><title>'+esc(s.name)+': '+simTotal(s).p+'%</title></circle><text x="'+xs(i)+'" y="'+(H-8)+'" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">'+brCurto(s.date)+'</text>'; });
+      svg += '</svg>'; h += '<div class="card"><h2>Evolução</h2>'+svg+'<p class="small muted">Linha cheia = sua nota · tracejada = nota de corte</p></div>'; }
+  } else h += '<div class="card empty">Nenhum simulado ainda.</div>';
+  return h;
+};
+ACTS.salvarSim = () => {
+  const name = $('#sNome').value.trim() || 'Simulado';
+  const areas = {}; let tq = 0;
+  for(let i=0;i<AREAS.length;i++){ const q = +$('#sq'+i).value||0, c = +$('#sc'+i).value||0; if(c>q) return toast('Acertos maiores que questões em '+AREAS[i]); if(q){ areas[AREAS[i]] = {q,c}; tq+=q; } }
+  if(!tq) return toast('Preencha pelo menos uma área.');
+  S.sims.push({id:uid(), date:$('#sData').value||today(), name, cutoff: +$('#sCorte').value || null, areas}); save(); render(); toast('Simulado salvo');
+};
+ACTS.delSim = ds => { if(!confirm('Apagar este simulado?')) return; S.sims = S.sims.filter(s=>s.id!==ds.id); save(); render(); };
+
+/* ---------- Plano ---------- */
+VIEWS.plano = () => {
+  const dia = today(); const fase = faseDe(dia); const p = S.settings.phases; const r = ritmo();
+  const estudados = S.topics.filter(t=>t.studied).length;
+  let h = '<h1>Plano</h1><p class="sub">Fases do ano, ritmo necessário e triagem das aulas da MedCof. O plano se reajusta sozinho conforme o seu ritmo real.</p>';
+  h += '<div class="card"><h2>Fase atual: '+FASE_NOME[fase]+'</h2><div class="phase">'+['pre','base','cons','final'].map(f=>'<div class="'+(f===fase?'on':'')+'">'+FASE_NOME[f]+'</div>').join('')+'</div><p class="small">'+FASE_DESC[fase]+'</p>';
+  h += '<div class="grid" style="margin-top:12px"><div class="stat"><div class="v">'+estudados+'/'+S.topics.length+'</div><div class="l">temas já estudados</div></div><div class="stat"><div class="v">'+r.restantes+'</div><div class="l">temas novos (nível 2–3) faltando</div></div><div class="stat"><div class="v">'+r.necessario.toFixed(1).replace('.',',')+'</div><div class="l">temas novos/semana necessários</div></div><div class="stat"><div class="v">'+r.feitos4.toFixed(1).replace('.',',')+'</div><div class="l">seu ritmo (últimas 4 semanas)</div></div></div>';
+  h += '<p class="small muted" style="margin-top:10px">Se você atrasar, o ritmo necessário sobe e o app distribui as revisões que não couberem pelos próximos dias. Nada acumula numa montanha.</p></div>';
+  h += '<div class="card"><h2>Datas</h2><div class="row"><div class="f"><label>Prova principal</label><input id="pNome" value="'+esc(S.settings.examName)+'"></div><div class="f"><label>Data da prova</label><input type="date" id="pProva" value="'+S.settings.examDate+'"></div></div><div class="row" style="margin-top:10px"><div class="f"><label>Pré-temporada</label><input type="date" id="pPre" value="'+p.pre+'"></div><div class="f"><label>Base</label><input type="date" id="pBase" value="'+p.base+'"></div><div class="f"><label>Consolidação</label><input type="date" id="pCons" value="'+p.cons+'"></div><div class="f"><label>Reta final</label><input type="date" id="pFinal" value="'+p.final+'"></div></div><div class="row" style="margin-top:10px"><button class="btn pri" data-act="salvarDatas">Salvar datas</button></div></div>';
+  // triagem
+  const filtro = S.ui.filtroTri || 'todos';
+  const grupos = {assistir:'Assistir (acelerado)',questoes:'Questões primeiro',resumo:'Resumo + questões',pular:'Pular aula',raro:'Temas raros'};
+  const lista = S.topics.map(t=>({t,tr:triagem(t),st:statsTema(t.id)})).filter(x=>filtro==='todos'||x.tr.k===filtro).sort((a,b)=>b.t.level-a.t.level||a.t.area.localeCompare(b.t.area)||a.t.name.localeCompare(b.t.name));
+  const cont = k => S.topics.filter(t=>triagem(t).k===k).length;
+  h += '<div class="card"><h2>Triagem das aulas</h2><p class="small muted" style="margin-top:-4px">Tem anotação → resumo + questões. ≥80% de acerto → pula a aula. Alta prioridade + fraco + sem material → aula acelerada. Baixa prioridade → temas raros. Sempre questões ANTES da aula.</p><div class="seg" style="margin-bottom:10px"><button class="btn sm '+(filtro==='todos'?'on':'')+'" data-act="filtroTri" data-k="todos">Todos ('+S.topics.length+')</button>'+Object.entries(grupos).map(([k,l])=>'<button class="btn sm '+(filtro===k?'on':'')+'" data-act="filtroTri" data-k="'+k+'">'+l+' ('+cont(k)+')</button>').join('')+'</div>';
+  h += '<div class="tbl"><table><tr><th>Tema</th><th>Nível</th><th>Anotação</th><th>Acerto</th><th>O que fazer</th><th></th></tr>'+lista.map(x=>'<tr><td><b>'+esc(x.t.name)+'</b><div class="small muted">'+esc(x.t.area)+(x.t.studied?' · estudado':'')+'</div></td><td><select data-chg="nivel" data-id="'+x.t.id+'" style="min-width:80px">'+[3,2,1].map(n=>'<option value="'+n+'"'+(x.t.level===n?' selected':'')+'>'+(n==3?'Alta':n==2?'Média':'Baixa')+'</option>').join('')+'</select></td><td><label style="display:flex;gap:6px;align-items:center;margin:0;color:inherit"><input type="checkbox" style="width:20px;min-height:20px" data-chg="nota" data-id="'+x.t.id+'"'+(x.t.notes?' checked':'')+'> tem</label></td><td>'+pctPill(x.st.p)+'</td><td><span class="pill '+x.tr.cls+'">'+x.tr.txt+'</span></td><td><button class="btn sm bad" data-act="delTema" data-id="'+x.t.id+'" aria-label="apagar tema">✕</button></td></tr>').join('')+'</table></div></div>';
+  h += '<div class="card"><h2>Importar temas do cronograma</h2><p class="small muted" style="margin-top:-4px">Uma linha por tema: <code>Área; Tema; Nível (1, 2 ou 3); Tem anotação (s/n)</code>. Áreas: Clínica, Cirurgia, GO, Pediatria, Preventiva. Temas que já existem são atualizados.</p><textarea id="impTemas" placeholder="GO; Pré-eclâmpsia; 3; s&#10;Pediatria; Bronquiolite; 2; n"></textarea><div class="row" style="margin-top:8px"><button class="btn" data-act="importarTemas">Importar temas</button></div><div id="impRes" class="small" style="margin-top:8px"></div></div>';
+  return h;
+};
+ACTS.salvarDatas = () => {
+  const v = id => $(id).value;
+  const ph = {pre:v('#pPre'),base:v('#pBase'),cons:v('#pCons'),final:v('#pFinal')};
+  if(!(ph.pre<ph.base && ph.base<ph.cons && ph.cons<ph.final)) return toast('As fases precisam estar em ordem.');
+  S.settings.phases = ph; S.settings.examDate = v('#pProva') || S.settings.examDate; S.settings.examName = v('#pNome').trim() || 'Prova';
+  save(); render(); toast('Datas salvas');
+};
+ACTS.filtroTri = ds => { S.ui.filtroTri = ds.k; save(); render(); };
+ACTS.nivel = (ds,el) => { topicById(ds.id).level = +el.value; save(); render(); };
+ACTS.nota = (ds,el) => { topicById(ds.id).notes = el.checked; save(); render(); };
+ACTS.delTema = ds => { const t=topicById(ds.id); if(!confirm('Apagar o tema "'+t.name+'" e seus registros?')) return; S.topics = S.topics.filter(x=>x.id!==ds.id); S.sessions = S.sessions.filter(s=>s.topicId!==ds.id); S.errors = S.errors.filter(e=>e.topicId!==ds.id); save(); render(); };
+function acharArea(txt){
+  const n = norm(txt);
+  if(!n) return null;
+  if(n.startsWith('cl') || n==='cm' || n.includes('clinica')) return 'Clínica Médica';
+  if(n.startsWith('cir')) return 'Cirurgia';
+  if(n==='go' || n.includes('gine') || n.includes('obst')) return 'Ginecologia e Obstetrícia';
+  if(n.startsWith('ped')) return 'Pediatria';
+  if(n.startsWith('prev') || n.includes('coletiva') || n.includes('familia') || n==='mfc') return 'Preventiva';
+  return null;
+}
+ACTS.importarTemas = () => {
+  const linhas = $('#impTemas').value.split('\n').map(l=>l.trim()).filter(Boolean);
+  let novos=0, atual=0; const falhas=[];
+  for(const l of linhas){
+    const p = l.split(';').map(x=>x.trim());
+    const area = acharArea(p[0]); const nome = p[1]; const nivel = clamp(parseInt(p[2],10)||2,1,3); const nota = /^(s|sim|y|1|x)/i.test(p[3]||'');
+    if(!area || !nome){ falhas.push(esc(l)); continue; }
+    const ex = S.topics.find(t=>t.area===area && norm(t.name)===norm(nome));
+    if(ex){ ex.level = nivel; if(p[3]) ex.notes = nota; atual++; }
+    else { S.topics.push({id:uid(), area, name:nome, level:nivel, notes:nota, studied:false, interval:0, lastReview:null, nextReview:null}); novos++; }
+  }
+  save();
+  $('#impRes').innerHTML = '<b>'+novos+'</b> tema(s) novo(s), <b>'+atual+'</b> atualizado(s).'+(falhas.length?'<br>Não reconheci:<br>'+falhas.join('<br>'):'');
+  if(novos||atual){ toast('Temas importados'); setTimeout(render, 1500); }
+};
+
+/* ---------- Alertas ---------- */
+VIEWS.alertas = () => {
+  const A = gerarAlertas();
+  let h = '<h1>Painel de alertas</h1><p class="sub">Frases curtas geradas a partir dos seus dados. Atualizam sozinhas a cada registro.</p>';
+  const grupos = [['bad','Problemas'],['warn','Atenção'],['info','Lembretes'],['good','Boas notícias']];
+  for(const [k,l] of grupos){ const g = A.filter(a=>a.cls===k); if(!g.length) continue; h += '<div class="card"><h2>'+l+'</h2>'+g.map(a=>'<div class="alert '+a.cls+'"><span>'+a.ic+'</span><div>'+esc(a.t)+'</div></div>').join('')+'</div>'; }
+  if(!A.length) h += '<div class="card empty">Nada a apontar agora. Continue registrando. ✅</div>';
+  return h;
+};
+
+/* ---------- Armadilhas ---------- */
+VIEWS.armadilhas = () => {
+  const aba = S.ui.abaArm || 'arm';
+  let h = '<h1>Armadilhas</h1><p class="sub">Caderno de erros dentro do sistema: erros de atenção viram armadilhas para revisar antes de provas; erros de conteúdo viram flashcards no Anki.</p>';
+  const arms = armadilhas(); const fp = flashPendentes();
+  h += '<div class="seg" style="margin-bottom:12px"><button class="btn '+(aba==='arm'?'on':'')+'" data-act="abaArm" data-k="arm">Armadilhas ('+arms.filter(a=>!a.revisada).length+')</button><button class="btn '+(aba==='flash'?'on':'')+'" data-act="abaArm" data-k="flash">Flashcards pendentes ('+fp.length+')</button><button class="btn '+(aba==='todos'?'on':'')+'" data-act="abaArm" data-k="todos">Todos os erros ('+S.errors.length+')</button></div>';
+  if(aba==='arm'){
+    h += '<div class="card"><h2>Nova armadilha</h2><div class="row"><div class="f" style="flex:3 1 260px"><input id="aNota" placeholder="ex.: Ler se pede a INCORRETA; conferir unidade da dose"></div><div class="f"><select id="aTema"><option value="">(sem tema)</option>'+optsTemas('',false)+'</select></div><button class="btn pri" data-act="addArm">Adicionar</button></div></div>';
+    h += '<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Revisar antes de simulados e provas</h2>'+(arms.length?'<button class="btn sm" data-act="resetArm">Marcar todas como não revisadas</button>':'')+'</div>';
+    h += arms.length ? '<ul class="items" style="margin-top:8px">'+arms.map(a=>{ const t=a.topicId?topicById(a.topicId):null; return '<li class="item '+(a.revisada?'done':'')+'"><button class="chk" data-act="revArm" data-id="'+a.id+'" data-src="'+a.src+'">'+(a.revisada?'✓':'')+'</button><div class="body"><div class="t">'+(a.note?esc(a.note):'<i>(sem anotação)</i>')+'</div><div class="d">'+(a.type==='manual'?'Armadilha':ERR_TYPES[a.type].label)+(t?' · '+esc(t.name):'')+' · '+brCurto(a.date)+'</div></div><button class="btn sm bad" data-act="delArm" data-id="'+a.id+'" data-src="'+a.src+'">✕</button></li>'; }).join('')+'</ul>' : '<div class="empty">Nenhuma armadilha ainda. Erros de interpretação e desatenção aparecem aqui.</div>';
+    h += '</div>';
+  } else if(aba==='flash'){
+    h += '<div class="card"><h2>Erros de conteúdo para virar flashcard</h2><p class="small muted" style="margin-top:-4px">Falta de conhecimento, não fixado e chute. Crie o card no Anki e marque aqui.</p>'+(fp.length?'<ul class="items">'+fp.map(e=>{ const t=topicById(e.topicId); return '<li class="item"><button class="chk" data-act="flashOk" data-id="'+e.id+'" aria-label="Flashcard criado"></button><div class="body"><div class="t">'+(t?esc(t.name):'—')+'</div><div class="d">'+ERR_TYPES[e.type].label+' · '+brCurto(e.date)+(e.note?' · '+esc(e.note):'')+'</div></div></li>'; }).join('')+'</ul>':'<div class="empty">Tudo em dia com o Anki. 🃏</div>')+'</div>';
+  } else {
+    const errs = S.errors.slice().sort((a,b)=>b.date.localeCompare(a.date));
+    h += '<div class="card"><h2>Todos os erros</h2>'+(errs.length?'<div class="tbl"><table><tr><th>Data</th><th>Tema</th><th>Tipo</th><th>Nota</th><th></th></tr>'+errs.map(e=>{ const t=topicById(e.topicId); return '<tr><td>'+brCurto(e.date)+'</td><td>'+(t?esc(t.name):'—')+'</td><td><span class="pill '+(ERR_TYPES[e.type].conteudo?'info':'warn')+'">'+ERR_TYPES[e.type].label+'</span></td><td class="small">'+esc(e.note)+'</td><td><button class="btn sm bad" data-act="delErr" data-id="'+e.id+'">✕</button></td></tr>'; }).join('')+'</table></div>':'<div class="empty">Nenhum erro registrado.</div>')+'</div>';
+  }
+  return h;
+};
+ACTS.abaArm = ds => { S.ui.abaArm = ds.k; save(); render(); };
+ACTS.addArm = () => { const n = $('#aNota').value.trim(); if(!n) return toast('Escreva a armadilha.'); S.traps.push({id:uid(), date:today(), note:n, topicId:$('#aTema').value||null, revisada:false}); save(); render(); };
+ACTS.revArm = ds => { const o = ds.src==='manual' ? S.traps.find(t=>t.id===ds.id) : S.errors.find(e=>e.id===ds.id); o.revisada = !o.revisada; save(); render(); };
+ACTS.delArm = ds => { if(!confirm('Apagar esta armadilha?')) return; if(ds.src==='manual') S.traps = S.traps.filter(t=>t.id!==ds.id); else S.errors = S.errors.filter(e=>e.id!==ds.id); save(); render(); };
+ACTS.resetArm = () => { S.traps.forEach(t=>t.revisada=false); S.errors.forEach(e=>e.revisada=false); save(); render(); };
+ACTS.flashOk = ds => { S.errors.find(e=>e.id===ds.id).flash = true; save(); render(); toast('Flashcard marcado como criado'); };
+ACTS.delErr = ds => { if(!confirm('Apagar este erro?')) return; S.errors = S.errors.filter(e=>e.id!==ds.id); save(); render(); };
+
+/* ---------- Config ---------- */
+VIEWS.config = () => {
+  let h = '<h1>Config</h1><p class="sub">Backup, preferências e dados.</p>';
+  h += '<div class="card"><h2>Backup</h2><p class="small muted" style="margin-top:-4px">Os dados ficam só neste aparelho. Para levar o progresso para outro aparelho: exporte aqui e importe lá.</p><div class="row"><button class="btn pri" data-act="exportar">⬇️ Exportar backup (.json)</button><label class="btn" style="margin:0;color:inherit;display:inline-flex;align-items:center">⬆️ Importar backup<input type="file" accept=".json,application/json" id="impFile" data-chg="importar" style="display:none"></label></div>'+(S.lastBackup?'<p class="small muted">Último backup exportado: '+br(S.lastBackup)+'</p>':'')+'</div>';
+  h += '<div class="card"><h2>Preferências</h2><div class="row"><div class="f" style="max-width:240px"><label>Minutos de Anki (dias de 1h ou mais)</label><input type="number" min="5" max="90" id="cAnki" value="'+(S.settings.ankiMin||15)+'"></div><button class="btn" data-act="salvarPref" style="align-self:flex-end">Salvar</button></div></div>';
+  h += '<div class="card"><h2>Começar do zero</h2><p class="small muted" style="margin-top:-4px">Apaga registros, erros, simulados e armadilhas. '+(S.exemplo?'Você está usando <b>dados de exemplo</b>.':'')+'</p><label style="display:flex;gap:8px;align-items:center;color:inherit"><input type="checkbox" id="manterTemas" style="width:20px;min-height:20px"> Manter a lista de temas (zera o progresso de cada um)</label><div class="row" style="margin-top:10px"><button class="btn bad" data-act="zerar">Começar do zero</button><button class="btn" data-act="exemplo">Restaurar dados de exemplo</button></div></div>';
+  h += '<div class="card small muted">Residência 2027 · versão '+APP_VERSION+' · '+S.topics.length+' temas, '+S.sessions.length+' registros, '+S.errors.length+' erros, '+S.sims.length+' simulados. Funciona offline depois de aberto uma vez pelo endereço publicado.</div>';
+  return h;
+};
+ACTS.exportar = () => {
+  const blob = new Blob([JSON.stringify(S,null,1)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'residencia2027-backup-'+today()+'.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+  S.lastBackup = today(); save(); render(); toast('Backup exportado');
+};
+ACTS.importar = (ds, el) => {
+  const f = el.files && el.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try{ const d = JSON.parse(r.result); if(!d || !Array.isArray(d.topics) || !Array.isArray(d.sessions)) throw new Error('arquivo não parece um backup do app');
+      if(!confirm('Substituir os dados deste aparelho pelo backup de '+(d.lastBackup?br(d.lastBackup):'arquivo')+'? ('+d.topics.length+' temas, '+d.sessions.length+' registros)')) return;
+      S = Object.assign(estadoVazio(), d); S.ui = S.ui || {tab:'config'}; save(); render(); toast('Backup importado');
+    }catch(e){ toast('Não consegui importar: '+e.message); }
+  };
+  r.readAsText(f);
+};
+ACTS.salvarPref = () => { S.settings.ankiMin = clamp(+$('#cAnki').value||15,5,90); save(); toast('Salvo'); };
+ACTS.zerar = () => {
+  const manter = $('#manterTemas').checked;
+  if(!confirm(manter ? 'Apagar todo o histórico e manter a lista de temas?' : 'Apagar TUDO, inclusive a lista de temas? Exporte um backup antes se quiser guardar.')) return;
+  const novo = estadoVazio(); novo.settings = S.settings;
+  if(manter) novo.topics = S.topics.map(t=>({id:t.id, area:t.area, name:t.name, level:t.level, notes:t.notes, studied:false, interval:0, lastReview:null, nextReview:null}));
+  novo.ui = {tab:'hoje'}; S = novo; save(); render(); toast('Pronto: começando do zero');
+};
+ACTS.exemplo = () => { if(!confirm('Substituir os dados atuais pelos dados de exemplo?')) return; S = gerarExemplo(); save(); render(); toast('Dados de exemplo restaurados'); };
+
+/* ================== Dados de exemplo ================== */
+function gerarExemplo(){
+  const st = estadoVazio(); st.exemplo = true;
+  const T = {
+    'Clínica Médica':[['Hipertensão arterial',3,1],['Diabetes mellitus',3,1],['Insuficiência cardíaca',3,0],['Síndromes coronarianas agudas',3,0],['Pneumonia comunitária',3,1],['DPOC e asma',2,0],['Doença renal crônica',2,0],['Distúrbios hidroeletrolíticos',2,1],['Tireoide',2,0],['Hepatites virais',2,0],['HIV/aids',2,1],['Anemias',1,0]],
+    'Cirurgia':[['Trauma: ATLS e atendimento inicial',3,1],['Abdome agudo',3,1],['Hérnias da parede abdominal',2,0],['Pré e pós-operatório',2,0],['Queimaduras',2,1],['Doenças das vias biliares',3,0],['Câncer colorretal',2,0],['Cirurgia vascular: oclusão arterial aguda',1,0],['Urologia: litíase',1,0],['Proctologia',1,0]],
+    'Ginecologia e Obstetrícia':[['Pré-natal',3,1],['Síndromes hipertensivas (pré-eclâmpsia)',3,0],['Diabetes gestacional',3,0],['Sangramentos da 1ª metade',3,0],['Sangramentos da 2ª metade',3,0],['Trabalho de parto e partograma',3,1],['Rastreio do câncer de colo',3,1],['Anticoncepção',2,1],['Infecções sexualmente transmissíveis',2,0],['Amenorreias',2,0],['Climatério',2,0],['Câncer de mama',2,0]],
+    'Pediatria':[['Puericultura e crescimento',3,1],['Imunização',3,1],['Neonatologia: reanimação neonatal',3,0],['Icterícia neonatal',2,0],['Doenças exantemáticas',2,1],['Bronquiolite e pneumonia na infância',3,0],['Diarreia e desidratação',2,1],['Aleitamento materno',2,1],['Febre sem sinais localizatórios',1,0]],
+    'Preventiva':[['Estudos epidemiológicos',3,1],['Testes diagnósticos',3,0],['SUS: princípios e legislação',3,1],['Vigilância em saúde',2,0],['Medicina de família: atenção primária',2,0],['Ética médica',1,1],['Saúde do trabalhador',1,0],['Indicadores de saúde',2,0]]
+  };
+  for(const [area, lista] of Object.entries(T)) for(const [name,level,notes] of lista) st.topics.push({id:uid(), area, name, level, notes:!!notes, studied:false, interval:0, lastReview:null, nextReview:null});
+  // histórico inventado (pseudoaleatório fixo)
+  let seed = 20271; const rnd = () => (seed = (seed*16807) % 2147483647) / 2147483647;
+  const hoje = today();
+  const nivelArea = {'Clínica Médica':0.72,'Cirurgia':0.70,'Ginecologia e Obstetrícia':0.55,'Pediatria':0.62,'Preventiva':0.68};
+  const S0 = S; S = st;
+  const comFoco = st.topics.filter((t,i)=> i%3!==2 );
+  for(let d=-55; d<=-1; d++){
+    const dia = addDays(hoje,d);
+    if(d < -3 && rnd()<0.25) continue;
+    const n = 1 + Math.floor(rnd()*2);
+    for(let k=0;k<n;k++){
+      let pool = comFoco;
+      if(d > -13) pool = comFoco.filter(t=>t.area!=='Preventiva'); // Preventiva parada há ~12 dias
+      const t = pool[Math.floor(rnd()*pool.length)];
+      let base = nivelArea[t.area];
+      if(t.area==='Pediatria') base = d < -30 ? 0.60 : 0.76; // subiu no último mês
+      if(t.name==='Síndromes hipertensivas (pré-eclâmpsia)' || t.name==='Sangramentos da 2ª metade') base = 0.42;
+      const q = 10 + Math.floor(rnd()*3)*5;
+      const c = clamp(Math.round(q*(base + (rnd()-0.5)*0.2)),0,q);
+      const s = {id:uid(), ts:Date.now()+d*1000+k, date:dia, topicId:t.id, kind:'tema', q, c, min:Math.round(q*2.2)};
+      st.sessions.push(s); aplicarSessao(s);
+      // erros
+      const erros = Math.min(q-c, 2);
+      for(let e=0;e<erros;e++){
+        const r = rnd(); const type = r<0.3?'desatencao':r<0.45?'interpretacao':r<0.7?'falta':r<0.9?'naofixado':'chute';
+        const notas = {desatencao:['Pedia a alternativa INCORRETA','Não li a idade do paciente','Ignorei o "exceto"','Confundi mg com mcg'],interpretacao:['Questão pedia conduta, não diagnóstico','Era primeira consulta, não seguimento','Gestante estável: não era urgência']};
+        st.errors.push({id:uid(), date:dia, topicId:t.id, type, note: notas[type] ? notas[type][Math.floor(rnd()*notas[type].length)] : '', flash: d < -20 ? true : rnd()<0.4});
+      }
+    }
+    // diagnóstico misto em alguns dias
+    if(d>-18 && rnd()<0.4){ const a = AREAS[Math.floor(rnd()*4)]; const q=15; const c = Math.round(q*(nivelArea[a]+(rnd()-0.5)*0.15)); st.sessions.push({id:uid(), ts:Date.now()+d*1000+9, date:dia, topicId:null, area:a, kind:'misto', q, c:clamp(c,0,q), min:25}); }
+  }
+  // deixa só algumas revisões atrasadas/para hoje; o resto fica espalhado nas próximas 2 semanas
+  const devidas = st.topics.filter(t=>t.nextReview && t.nextReview <= hoje).sort((a,b)=>a.nextReview.localeCompare(b.nextReview));
+  devidas.slice(0,3).forEach((t,i)=>{ t.nextReview = addDays(hoje, -i); });
+  devidas.slice(3).forEach((t,i)=>{ t.nextReview = addDays(hoje, 1 + (i % 14)); });
+  st.sims.push({id:uid(), date:addDays(hoje,-40), name:'Simulado diagnóstico', cutoff:75, areas:{'Clínica Médica':{q:20,c:14},'Cirurgia':{q:20,c:14},'Ginecologia e Obstetrícia':{q:20,c:11},'Pediatria':{q:20,c:12},'Preventiva':{q:20,c:14}}});
+  st.sims.push({id:uid(), date:addDays(hoje,-10), name:'ENAMED 2025 (prova antiga)', cutoff:75, areas:{'Clínica Médica':{q:20,c:15},'Cirurgia':{q:20,c:14},'Ginecologia e Obstetrícia':{q:20,c:11},'Pediatria':{q:20,c:15},'Preventiva':{q:20,c:15}}});
+  st.traps.push({id:uid(), date:addDays(hoje,-5), note:'Em questão de SUS, procurar a resposta "mais correta segundo a lei", não a da prática', topicId:null, revisada:false});
+  S = S0;
+  return st;
+}
+
+/* ================== Início ================== */
+load();
+// novo dia: se a fase/plano for de outro dia, nada a fazer; o usuário escolhe o tempo
+render();
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
