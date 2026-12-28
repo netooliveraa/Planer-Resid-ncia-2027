@@ -138,6 +138,17 @@ dialog{border:0;padding:0;border-radius:calc(var(--r)*1.3);background:var(--card
 .tira .chip b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tira .dia{min-height:120px}
 @media(max-width:1020px){.duas>div>.card{margin-bottom:14px}.duas>div>.card:last-child{margin-bottom:0}}
 @media(min-width:1021px){.duas{margin-bottom:16px}.duas .wgs{margin-bottom:0}}
+/* v1.3: etapas */
+.passos div{line-height:1.25;min-width:0}.passos small{display:block;font-weight:500;color:var(--muted);margin-top:2px}
+.onde{background:var(--soft);border-radius:12px;padding:11px 13px;font-size:.9rem;margin:13px 0 0}
+.trilha{list-style:none;margin:8px 0 0;padding:0}.trilha li{display:flex;gap:12px;padding:9px 11px;position:relative;border-radius:14px}.trilha li>div{flex:1;min-width:0}.trilha small{display:block;color:var(--muted);font-size:.83rem}.trilha p{margin:8px 0 0;font-size:.88rem}.trilha .nE{width:30px;height:30px;border-radius:99px;display:grid;place-items:center;font-weight:800;font-size:.9rem;flex:none;background:var(--soft);border:2px solid var(--line);color:var(--muted)}.trilha .ok .nE{background:var(--good-soft);color:var(--good);border-color:transparent}.trilha .on{background:var(--pri-soft);box-shadow:inset 0 0 0 2px var(--pri)}.trilha .on .nE{background:var(--pri);color:var(--on-pri);border-color:transparent}.trilha .on small{color:var(--ink)}
+.jaE{display:flex;gap:8px 12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px dashed var(--pri-ink);border-radius:12px;padding:9px 12px;margin-top:12px;font-size:.88rem}
+.risc{display:flex;gap:3px;margin-top:6px}.risc i{flex:1;max-width:26px;height:5px;border-radius:9px;background:var(--line)}.risc .ok{background:var(--good)}.risc .on{background:var(--pri)}
+.deciP{font-size:2.9rem;font-weight:800;line-height:1.1}.deci{display:grid;gap:7px;margin:16px 0}.deci div{border:1px solid var(--line);border-radius:12px;padding:9px 13px;color:var(--muted)}.deci small{display:block}.deci b{font-weight:600}.deci .on{border:2px solid var(--pri);background:var(--pri-soft);color:var(--ink)}.deci .on b{font-weight:750}
+.lista .feito button.tx{cursor:pointer}
+@media(max-width:860px){.toast{width:max-content;max-width:calc(100vw - 24px)}}
+/* v1.4: onde errou */
+.detB{border:1px solid var(--line);border-radius:14px;padding:13px;background:var(--soft)}.linE{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:6px 6px 6px 11px;margin-top:7px;font-size:.9rem;line-height:1.25}.nX{color:var(--pri-ink)}.detB .btn.sm{background:var(--card)}.detB .btn.sm.ghost{background:none}.detB .motivos button{background:var(--card)}
 </style>
 </head>
 <body>
@@ -148,7 +159,7 @@ dialog{border:0;padding:0;border-radius:calc(var(--r)*1.3);background:var(--card
 <script>
 'use strict';
 /* ================== Constantes ================== */
-const APP_VERSION = '1.2';
+const APP_VERSION = '1.4';
 const KEY = 'residencia2027';
 const KEY_ANTIGO = 'residencia2027-copia-v01';
 const AREAS = ['Clínica Médica','Cirurgia','Pediatria','Preventiva','Ginecologia e Obstetrícia'];
@@ -759,11 +770,11 @@ function replay(t){
   }
   if(!n && t.manual){ last=t.manual; firme=true; }
   t.revN = n; t.limbo = limbo; t.reler = reler; t.interval=int; t.lastReview=last; t.firme=firme;
-  const er = last ? S.errors.filter(e=>e.topicId===t.id && e.type!=='desatencao' && !e.out && e.date>last) : [];
+  const er = last ? S.errors.filter(e=>e.topicId===t.id && e.type!=='desatencao' && !e.out && !erRap(e) && e.date>last) : [];
   if(!last || (firme && er.length<2)){ t.nextReview=null; t.revDay=null; t.revFix=null; delete t.revFalta; return; }
   // Tema firme não tem revisão própria: vive no bloco misto e nos simulados. Dois erros novos nele trazem a revisão de volta.
   if(firme){ t.nextReview=addDays(er.map(e=>e.date).sort().pop(),3); return; }
-  const esq = S.errors.filter(e=>e.topicId===t.id && e.type==='esqueceu' && !e.out && e.date>=last).length;
+  const esq = S.errors.filter(e=>e.topicId===t.id && e.type==='esqueceu' && !e.out && !erRap(e) && e.date>=last).length;
   t.nextReview = addDays(last, Math.max(2, Math.round(int * fatorEncurtar() * Math.max(0.5, 1-r.esqueceuCorte*esq))));
 }
 function janela(t){ const int=diff(t.nextReview,t.lastReview); return int<=4 ? [t.nextReview, addDays(t.nextReview,1)] : [addDays(t.nextReview,-1), addDays(t.nextReview,2)]; }
@@ -881,6 +892,7 @@ function registrar(kind, t, q, c, extra){
 }
 function apagarSessao(id){
   const s=S.sessions.find(x=>x.id===id); if(!s) return; S.sessions=S.sessions.filter(x=>x.id!==id);
+  S.errors=S.errors.filter(e=>!(e.sid===id&&erRap(e))); for(const e of S.errors){ if(e.sid===id) delete e.sid; if(e.outPor===id){ delete e.out; delete e.outPor; } }
   const t=s.topicId&&T(s.topicId);
   if(t){
     const f=t.fl||(t.fl={}); const resta=k=>S.sessions.some(x=>x.topicId===t.id&&x.kind===k);
@@ -966,27 +978,46 @@ function composicao(total){
 }
 
 /* ================== Erros ================== */
+/* Detalhe de um lançamento: cada erro fica ligado à sessão (sid) com a parte do assunto e o motivo.
+   'rapido' = anotado em dois toques, sem regra nem cartão: mostra onde errou, mas não vira cobrança no caderno. */
+const PARTES = ['Diagnóstico','Tratamento e conduta','Quadro clínico','Classificação','Fisiopatologia','Exames','Complicações','Epidemiologia'];
+const PARTES_PREV = ['Conceitos','Legislação e princípios','Indicadores e cálculos','Interpretação de estudos','Epidemiologia','Vigilância e notificação','Conduta','Diagnóstico'];
+const nErro = e => e.n||1, parteDe = e => e.parte||e.sub||'', erRap = e => !!e.rapido&&!e.rule&&!e.front;
+const errosSessao = sid => S.errors.filter(e=>e.sid===sid);
+const faltaDetalhar = s => s.semDet||!s.topicId ? 0 : Math.max(0,s.q-s.c-soma(errosSessao(s.id).map(nErro)));
+const aDetalhar = () => S.sessions.filter(s=>s.date>=addDays(today(),-14)&&s.topicId&&T(s.topicId)&&faltaDetalhar(s)>0).sort((a,b)=>(b.ts||0)-(a.ts||0));
+function porParte(l){ const m={}; for(const e of l){ const p=parteDe(e); if(!p) continue; const k=norm(p); (m[k]=m[k]||{p,n:0}).n+=nErro(e); } return Object.values(m).sort((a,b)=>b.n-a.n); }
+const minus = x => /^[A-ZÀ-Ý][a-zà-ÿ]/.test(x)?x[0].toLowerCase()+x.slice(1):x;
+const partesTxt = (l,max) => porParte(l).slice(0,max||9).map(x=>x.n+' em '+minus(x.p)).join(', ');
+const focoReler = t => porParte(ativos().filter(e=>e.topicId===t.id&&e.type!=='desatencao')).slice(0,3);
+function partesTema(t){ const u=porParte(S.errors.filter(e=>e.topicId===t.id)).slice(0,4).map(x=>x.p), k=new Set(u.map(norm)); return [...u,...(t.area==='Preventiva'?PARTES_PREV:PARTES).filter(p=>!k.has(norm(p)))]; }
+function detalhar(s,linhas){
+  for(const l of linhas){ const e=errosSessao(s.id).find(e=>erRap(e)&&e.type===l.type&&norm(e.sub)===norm(l.sub)); if(e){ e.n=nErro(e)+l.n; e.vezes=e.n; } else novoErro({date:s.date,topicId:s.topicId,sub:l.sub,type:l.type,sid:s.id,rapido:true,n:l.n,vezes:l.n}); }
+  // foi bem de novo no tema e não repetiu a parte: o erro anotado em dois toques sai sozinho
+  for(const e of S.errors) if(e.outPor===s.id){ delete e.out; delete e.outPor; }
+  if(s.kind!=='pre'&&s.q>=10&&pct(s.c,s.q)>=R().firme){ const de=new Set(errosSessao(s.id).map(e=>norm(parteDe(e)))); for(const e of S.errors) if(erRap(e)&&!e.out&&e.topicId===s.topicId&&e.sid!==s.id&&e.date<=s.date&&!de.has(norm(parteDe(e)))){ e.out=today(); e.outPor=s.id; } }
+}
 const ativos = () => S.errors.filter(e=>!e.out);
-function retDe(e){ if(e.out||!T(e.topicId)) return null; const h=e.hits||[]; return h.length ? addDays(h[h.length-1],7) : addDays(e.falhou||e.date,3); }
-function novoErro(o){ const e=Object.assign({id:uid(),date:today(),topicId:null,sub:'',type:'naosabia',rule:'',front:'',back:'',hits:[],flash:false},o); S.errors.push(e); const t=T(e.topicId); if(t && t.studied && e.type!=='desatencao' && (t.firme||(e.type==='esqueceu'&&t.nextReview&&!t.revFalta))) agendarTema(t); return e; }
+function retDe(e){ if(e.out||erRap(e)||!T(e.topicId)) return null; const h=e.hits||[]; return h.length ? addDays(h[h.length-1],7) : addDays(e.falhou||e.date,3); }
+function novoErro(o){ const e=Object.assign({id:uid(),date:today(),topicId:null,sub:'',type:'naosabia',rule:'',front:'',back:'',hits:[],flash:false},o); S.errors.push(e); if(e.rapido) return e; const t=T(e.topicId); if(t && t.studied && e.type!=='desatencao' && (t.firme||(e.type==='esqueceu'&&t.nextReview&&!t.revFalta))) agendarTema(t); return e; }
 function testarErro(e,ok){
   if(ok){ e.hits=e.hits||[]; if(!e.hits.includes(today())) e.hits.push(today()); if(e.hits.length>=2) e.out=today(); }
   else { e.hits=[]; e.falhou=today(); e.vezes=(e.vezes||1)+1; }
 }
 function subFracos(){
-  const m={}; for(const e of ativos()){ if(!e.sub||e.type==='desatencao'||!T(e.topicId)) continue; const k=e.topicId+'|'+norm(e.sub); (m[k]=m[k]||[]).push(e); }
-  return Object.entries(m).map(([k,l])=>({k,t:T(l[0].topicId),sub:l[0].sub,n:soma(l.map(e=>e.vezes||1)),ult:l.map(e=>e.falhou&&e.falhou>e.date?e.falhou:e.date).sort().pop()})).filter(x=>x.n>=2);
+  const m={}; for(const e of ativos()){ if(!e.sub||e.type==='desatencao'||!T(e.topicId)) continue; const k=e.topicId+'|'+norm(parteDe(e)); (m[k]=m[k]||[]).push(e); }
+  return Object.entries(m).map(([k,l])=>({k,t:T(l[0].topicId),sub:parteDe(l[0]),rap:l.every(erRap),dias:new Set(l.map(e=>e.date)).size,n:soma(l.map(e=>e.vezes||1)),ult:l.map(e=>e.falhou&&e.falhou>e.date?e.falhou:e.date).sort().pop()})).filter(x=>x.n>=2);
 }
 const reforcoFeito = x => S.sessions.some(s=>s.kind==='reforco'&&s.topicId===x.t.id&&norm(s.sub)===norm(x.sub)&&s.date>=x.ult);
 function pontosFracos(){
   const l=[];
-  for(const x of subFracos()) l.push({t:x.t,sub:x.sub,txt:x.n+' erros no mesmo subtema',v:3+x.n*0.3});
+  for(const x of subFracos()) l.push({t:x.t,sub:x.sub,txt:x.n+' erros nesta parte',v:3+x.n*0.3});
   for(const t of S.topics){ if(!t.studied) continue; const s=statsTema(t.id); if(s.q>=10&&s.p<70) l.push({t,p:s.p,txt:s.p+'% nas últimas questões',v:(70-s.p)/10+t.level*0.5}); else if((t.limbo||0)>=2) l.push({t,p:s.p,txt:'2 vezes seguidas entre 70 e 79%',v:1+t.level*0.3}); }
   return l.sort((a,b)=>b.v-a.v);
 }
-const cardsPend = () => S.errors.filter(e=>TIPOS[e.type].card && !e.flash);
+const cardsPend = () => S.errors.filter(e=>TIPOS[e.type].card && !e.flash && !erRap(e));
 const cardsProntos = () => cardsPend().filter(e=>e.front&&e.back);
-const acoesErro = () => ativos().filter(e=>(e.type==='naosabia'||e.type==='confundiu')&&!e.acaoOk&&T(e.topicId));
+const acoesErro = () => ativos().filter(e=>(e.type==='naosabia'||e.type==='confundiu')&&!e.acaoOk&&!erRap(e)&&T(e.topicId));
 const retestes = d => ativos().filter(e=>{ const r=retDe(e); return r&&r<=(d||today()); });
 
 /* ================== Agenda do dia ================== */
@@ -1028,7 +1059,7 @@ function blocosProgresso(){ // para a tela "Fechar blocos": os quase completos p
 }
 function reforcosHoje(){
   const h=today(); if(S.sessions.some(s=>s.date===h&&s.kind==='reforco')) return [];
-  return subFracos().filter(x=>x.ult<h&&!reforcoFeito(x)).sort((x,y)=>y.n-x.n).slice(0,1).map(x=>({key:'ref:'+x.k,tipo:'reforco',t:x.t,sub:x.sub,q:R().reforco}));
+  return subFracos().filter(x=>x.ult<h&&!reforcoFeito(x)&&!(x.rap&&((x.dias<2&&x.n<3)||(x.t.nextReview&&x.t.nextReview<=addDays(h,7))))).sort((x,y)=>y.n-x.n).slice(0,1).map(x=>({key:'ref:'+x.k,tipo:'reforco',t:x.t,sub:x.sub,q:R().reforco}));
 }
 function correcaoPend(){ const h=today(); for(const k of [segunda(h),addDays(segunda(h),-7)]){ const p=S.plan[k]; if(p&&p.misto&&p.misto.tipo==='sim'&&p.misto.ok&&!p.misto.corrigido&&p.misto.feito&&p.misto.feito<h) return p; } return null; }
 function agenda(){
@@ -1116,21 +1147,27 @@ function acharTema(txt){
 }
 function acharTipo(txt){ const n=norm(txt); if(!n) return null; if(n.includes('sabia')||n.includes('falta')) return 'naosabia'; if(n.includes('esquec')||n.includes('fixad')) return 'esqueceu'; if(n.includes('confund')) return 'confundiu'; if(n.includes('desaten')||n.includes('atencao')||n.includes('interpret')) return 'desatencao'; if(n.includes('chut')) return 'chute'; return null; }
 function acharData(txt){ txt=(txt||'').trim(); if(!txt||norm(txt)==='hoje') return today(); if(norm(txt)==='ontem') return addDays(today(),-1); let m=txt.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/); if(m){ let y=m[3]?+m[3]:+today().slice(0,4); if(y<100) y+=2000; return y+'-'+pad(+m[2])+'-'+pad(+m[1]); } return /^\d{4}-\d{2}-\d{2}$/.test(txt)?txt:null; }
-function importarLinhas(txt){
-  const r={erros:0,blocos:0,falhas:[]};
+function importarLinhas(txt,op){ // op.s: lançamento a que as linhas pertencem
+  const r={erros:0,blocos:0,falhas:[]}, cs=op&&op.s;
   for(const bruta of txt.split('\n')){
-    const l=bruta.trim().replace(/^[-*•]\s+/,'').replace(/^\|(.*)\|$/,'$1').trim(); if(!l||/^[\s|:-]+$/.test(l)||/^```/.test(l)||/^tema\s*[;|]/i.test(l)) continue;
-    const p=l.split(l.includes('|')?'|':';').map(x=>x.trim()).map((x,i)=>i&&x==='?'?'':x), t=acharTema(p[0]);
+    const l=bruta.trim().replace(/^[-*•]\s+/,'').replace(/^\|(.*)\|$/,'$1').trim(); if(!l||/^[\s|:-]+$/.test(l)||/^```/.test(l)||/^(sub-?)?tema\s*[;|]/i.test(l)) continue;
+    const p=l.split(l.includes('|')?'|':';').map(x=>x.trim()).map((x,i)=>i&&x==='?'?'':x); if(cs&&acharTipo(p[1])&&!acharTipo(p[2])) p.unshift('\0'); const t=p[0]==='\0'?T(cs.topicId):acharTema(p[0]);
     const falha=m=>r.falhas.push({l,m});
     if(!t){ falha('tema não encontrado'); continue; }
     if(/^\d+$/.test(p[1]||'')&&/^\d+$/.test(p[2]||'')){ const q=+p[1],c=+p[2],d=acharData(p[3]); if(!q||c>q||!d||d>today()){ falha('questões, acertos ou data inválidos'); continue; } registrar('tema',t,q,c,{date:d}); r.blocos++; continue; }
     const curto=acharTipo(p[1])&&p.length<=3; const tipo=curto?acharTipo(p[1]):acharTipo(p[2]); if(!tipo){ falha('motivo do erro desconhecido'); continue; }
-    const d=acharData(curto?p[2]:p[6]); if(!d){ falha('data inválida'); continue; }
+    const d=cs&&cs.topicId===t.id?cs.date:acharData(curto?p[2]:p[6]); if(!d){ falha('data inválida'); continue; }
     const e=curto?{topicId:t.id,type:tipo,date:d}:{topicId:t.id,sub:p[1],type:tipo,rule:p[3]||'',front:p[4]||'',back:p[5]||'',date:d};
     // Linha que volta do Claude completa o erro que já existe, em vez de criar outro.
-    const inc=e.sub!==undefined&&S.errors.find(x=>!x.out&&!x.front&&x.topicId===e.topicId&&x.date===e.date&&x.type===e.type&&(!x.sub||norm(x.sub)===norm(e.sub)));
+    const inc=e.sub!==undefined&&S.errors.find(x=>!x.out&&!x.front&&!erRap(x)&&x.topicId===e.topicId&&x.date===e.date&&x.type===e.type&&(!x.sub||norm(x.sub)===norm(e.sub)));
     if(inc&&(e.front||e.rule)){ for(const k of ['sub','rule','front','back']) if(e[k]&&e[k]!=='?'&&(k!=='rule'||!inc.rule||e.rule)) inc[k]=e[k]; r.completos=(r.completos||0)+1; continue; }
     if(S.errors.some(x=>x.topicId===e.topicId&&x.date===e.date&&x.type===e.type&&norm(x.sub)===norm(e.sub)&&norm(x.rule)===norm(e.rule)&&norm(x.front)===norm(e.front)&&(e.sub||e.rule||e.front))){ falha('já estava no caderno'); continue; }
+    // Liga ao lançamento do mesmo tema e dia. Se todos os erros dele já foram contados, a linha substitui um anotado em dois toques.
+    const s=cs&&cs.topicId===t.id?cs:S.sessions.filter(x=>x.topicId===t.id&&x.date===d&&(faltaDetalhar(x)||errosSessao(x.id).some(erRap))).pop();
+    if(s){ const rp=errosSessao(s.id).filter(erRap), falta=faltaDetalhar(s), igual=rp.find(x=>x.type===e.type&&norm(x.sub)===norm(e.sub)), alvo=igual||(falta?null:rp.find(x=>x.type===e.type)||rp[0]);
+      if(!falta&&!alvo&&cs){ falha('este lançamento já tem todos os erros detalhados'); continue; }
+      if(alvo){ e.parte=alvo.sub; if(!e.sub) e.sub=alvo.sub; if(nErro(alvo)>1){ alvo.n--; alvo.vezes=alvo.n; } else S.errors=S.errors.filter(x=>x!==alvo); }
+      if(falta||alvo){ e.sid=s.id; r.ligados=(r.ligados||0)+1; } }
     novoErro(e); r.erros++;
   }
   return r;
@@ -1142,6 +1179,8 @@ function arquivoAnki(l){
 function textoParaClaude(l){
   return 'Me ajude a completar meu caderno de erros. Para cada erro abaixo, devolva UMA linha neste formato, sem mais nada:\nÁrea: Tema | subtema | motivo | regra em uma frase | frente do flashcard | verso do flashcard | data\n\nMotivos possíveis: não sabia, esqueceu, confundiu, desatenção, chute certo. Um fato por flashcard, curto e direto. Desatenção não precisa de flashcard.\n\n'+l.map(e=>{ const t=T(e.topicId); return (t?AREA_CURTA[t.area]+': '+t.name:'Tema?')+' | '+(e.sub||'?')+' | '+TIPOS[e.type].label+' | '+(e.rule||'?')+' | '+(e.front||'?')+' | '+(e.back||'?')+' | '+br(e.date); }).join('\n');
 }
+
+function pedidoClaude(t,l){ return 'Vou colar aqui as questões que errei de '+t.name+' ('+AREA_CURTA[t.area]+').'+(l.length?' Errei '+partesTxt(l)+'.':'')+' Para cada questão, devolva UMA linha neste formato, sem mais nada:\nsubtema | motivo | regra em uma frase | frente do flashcard | verso do flashcard\n\nMotivos possíveis: não sabia, esqueceu, confundiu, desatenção, chute certo. Se eu não disser o motivo, escolha o mais provável. Um fato por flashcard, curto e direto.\n\nQuestões:\n'; }
 
 /* ================== Simulação (modo demonstração) ================== */
 function simular(ate, semente, op){
@@ -1160,6 +1199,7 @@ function simular(ate, semente, op){
       const c=it.q?acertar(it.t,it.q,it.passo==='pre'?-0.08:it.passo==='pos'?0.05:0):0;
       if(op.erros&&it.t&&it.q&&c<it.q&&rnd()<0.5){ const k=Object.keys(TIPOS)[Math.floor(rnd()*5)], a=amostras[k], sub=a[Math.floor(rnd()*a.length)]; novoErro({topicId:it.t.id,type:k,sub,rule:'Exemplo de regra em uma frase',front:TIPOS[k].card?'Exemplo de pergunta sobre '+it.t.name+'?':'',back:TIPOS[k].card?'Exemplo de resposta curta':'',flash:rnd()<0.8}); }
       concluir(it,it.q,c);
+      if(op.erros&&it.t&&it.q){ const s=S.sessions[S.sessions.length-1], l=[], pt=partesTema(it.t); if(rnd()<0.8) for(let i=0;i<it.q-c;i++){ const x={sub:pt[Math.floor(rnd()*rnd()*pt.length)],type:Object.keys(TIPOS)[Math.floor(rnd()*5)],n:1}, j=l.find(y=>y.sub===x.sub&&y.type===x.type); if(j) j.n++; else l.push(x); } detalhar(s,l.slice(0,Math.max(0,faltaDetalhar(s)))); }
     }
     if(op.aval) op.aval(d);
   }
@@ -1175,7 +1215,7 @@ function acao(fn,msg){ const s=JSON.stringify(S); const r=fn(); organizar(); sav
 ACTS.desfazer = () => { if(!snap) return; S=JSON.parse(snap); snap=null; save(); render(); toast('Desfeito'); };
 function abrir(html){ const d=$('#dlg'); if($('#toast').parentNode===d) document.body.append($('#toast')); d.innerHTML='<div class="dlg">'+html+'</div>'; if(!d.open) d.showModal(); d.scrollTop=0; }
 function fechar(){ const d=$('#dlg'); if(d.open) d.close(); if($('#toast').parentNode===d) document.body.append($('#toast')); }
-document.addEventListener('close',e=>{ if(e.target.id==='dlg') fechar(); },true);
+document.addEventListener('close',e=>{ if(e.target.id==='dlg'&&!e.target.open) fechar(); },true);
 ACTS.fechar = fechar;
 const topo = (tit,sub) => '<div class="row sb nw" style="align-items:flex-start"><div><h2>'+esc(tit)+'</h2>'+(sub?'<p class="muted small" style="margin:4px 0 0">'+sub+'</p>':'')+'</div><button class="x" data-act="fechar" aria-label="Fechar">✕</button></div>';
 const areaPill = a => a?'<span class="pill '+AREA_CLS[a]+'"><i></i>'+AREA_CURTA[a]+'</span>':'';
@@ -1259,17 +1299,60 @@ function mover(key,dest){
   }, dest==='pool'?'Sem dia marcado: o app encaixa':'Movido para '+DIAS[dow(dest)]+', '+brCurto(dest));
 }
 ACTS.mover=d=>mover(d.key,d.dest);
+/* etapas de um tema: a mesma trilha aparece no cartão Agora, na semana e ao tocar no tema */
+const resE=x=>x?x.c+' de '+x.q+' · '+pct(x.c,x.q)+'%'+(x.er?' · errou '+x.er:''):'';
+const relerTxt=t=>{ const l=focoReler(t); return l.length?'<b>Antes, releia:</b> '+l.map(x=>esc(minus(x.p))+(x.n>1?' ('+x.n+' erros)':'')).join(', ')+'.':''; };
+function etapas(t){
+  const f=t.fl||{}, h=today(), ss=k=>{ const l=S.sessions.filter(s=>s.topicId===t.id&&s.kind===k), id=new Set(l.map(s=>s.id)); return l.length?{q:soma(l.map(s=>s.q)),c:soma(l.map(s=>s.c)),er:partesTxt(S.errors.filter(e=>id.has(e.sid)))}:null; }, k=passoAtual(t), l=[];
+  const solto=t.studied&&!f.pos&&!f.pula&&!f.curta; // marcado como feito ou lançado por fora
+  const quando=d=>!d?'':d<=h?'hoje':d===addDays(h,1)?'amanhã':DIAS[dow(d)]+', '+brCurto(d);
+  if(solto) l.push({k:'ja',nm:'Tema estudado',ok:true,res:resE(ss('tema'))});
+  else {
+    if(comTeste(t)||f.modo==='pula') l.push({k:'pre',nm:'Teste rápido',q:qPasso(t,'pre',h),ok:!!f.pre,res:resE(ss('pre')||f.pre)});
+    if(f.modo==='pula') l.push({k:'aula',nm:'Aula',ok:true,res:'pulada, você já sabe'},{k:'pula',nm:'Questões para confirmar',q:qPasso(t,'pula',h),ok:!!f.pula,res:resE(ss('pula'))});
+    else {
+      const raro=forma(t)==='raro', kq=raro?'curta':'pos', d1=raro?0:qPasso(t,'d1',h);
+      l.push({k:'mat',nm:raro?'Leitura rápida':t.cov==='s'?'Ler o seu resumo':t.cov==='p'?'Resumo + aula':'Aula',ok:!!f.mat||!!f[kq],res:'feito'});
+      l.push({k:kq,nm:'Questões',q:qPasso(t,kq,h),ok:!!f[kq],res:resE(ss(kq))});
+      if((d1||f.d1)&&!f.d1Skip) l.push({k:'d1',nm:'Segunda parte',q:d1,ok:!!f.d1,res:resE(ss('d1')),quando:f.d1Day?quando(f.d1Day):'no dia seguinte'});
+    }
+  }
+  const at=k||(d1Pendente(t)?'d1':null); for(const e of l) e.on=!e.ok&&e.k===at;
+  if(t.studied&&!at){ if(t.nextReview) l.push({k:'rev',nm:'Revisão',q:qRevisao(t),on:true,quando:quando(t.revDay||t.nextReview)}); else l.push({k:'firme',nm:'Tema firme',ok:true,res:'volta nas questões misturadas'}); }
+  return l;
+}
+const etapaDe=t=>{ const l=etapas(t).filter(e=>e.k!=='rev'&&e.k!=='firme'), i=l.findIndex(e=>e.on); return i<0?null:{n:i+1,de:l.length,e:l[i],l}; };
+const risquinhos=t=>{ const x=etapaDe(t); return x?'<span class="risc" aria-hidden="true">'+x.l.map(e=>'<i class="'+(e.ok?'ok':e.on?'on':'')+'"></i>').join('')+'</span>':''; };
+const etapaTxt=t=>{ const x=etapaDe(t); return x?'etapa '+x.n+' de '+x.de+': '+x.e.nm.toLowerCase():''; };
+function itemDireto(t){ const p=passoAtual(t), h=today(); return p?{key:'novo:'+t.id,tipo:'novo',ic:'📘',t,tit:t.name,passo:p,q:qPasso(t,p,h)}:d1Pendente(t)?{key:'d1:'+t.id,tipo:'d1',ic:'🌱',t,tit:t.name,q:qPasso(t,'d1',h)}:t.nextReview?{key:'rev:'+t.id,tipo:'rev',ic:'🔁',t,tit:t.name,q:qRevisao(t)}:null; }
+const ondeTeste=t=>'<b>Onde:</b> no CAPIMED, filtre por '+esc(t.name)+' e faça '+R().teste+' questões <b>antes de estudar</b>.<br><b>O que registrar:</b> só quantas acertou. Não conta na sua porcentagem.';
+const jaCaixa=t=>passoAtual(t)==='mat'&&!(t.fl||{}).mat&&!(t.fl||{}).pre&&forma(t)==='cheio'?'<div class="jaE"><span>Já estudou este tema antes?</span>'+btn('jaTeste','Já estudei este tema','sm',{id:t.id})+'</div>':'';
+function trilha(t){
+  const it=itemDireto(t); let n=0;
+  return '<ol class="trilha">'+etapas(t).map(e=>{ n++; const cont=e.on&&it?(S.run&&S.run.key===chaveRun(it)?S.run:null):null;
+    return '<li class="'+(e.ok?'ok':e.on?'on':'')+'"><span class="nE">'+(e.ok?'✓':n)+'</span><div><b>'+e.nm+'</b><small>'+(e.ok?esc(e.res||'feito'):[e.q?e.q+' questões':'',e.quando||''].filter(Boolean).join(' · ')||(e.on?textoMaterial(t):''))+'</small>'+(e.on&&it?(e.k==='pre'?'<p>'+ondeTeste(t)+'</p>':['mat','d1','rev'].includes(e.k)&&relerTxt(t)?'<p>'+relerTxt(t).replace('Antes, releia',e.k==='mat'?'Capriche em':'Antes, releia')+'</p>':'')+(cont?'<p>Você já marcou '+cont.q+', com '+pl(cont.c,'acerto','acertos')+'.</p>':'')+'<div class="row mt">'+(e.k==='mat'?btn('matOk','Terminei de estudar','pri',{id:t.id}):btn('lancar',e.k==='pre'?'Lançar o teste':'Lançar resultado','pri',{id:t.id}))+(it.q&&!cont&&e.k!=='mat'?btn('fazerAgora','Marcar uma a uma','ghost',{key:it.key,uma:1}):'')+(e.k==='pre'?btn('pularT','Pular o teste','ghost',{id:t.id}):'')+'</div>':'')+'</div></li>'; }).join('')+'</ol>'+S.sessions.filter(s=>s.topicId===t.id&&s.date>=addDays(today(),-14)&&faltaDetalhar(s)).slice(-1).map(s=>'<div class="jaE"><span>'+pl(faltaDetalhar(s),'erro sem detalhe','erros sem detalhe')+' em '+brCurto(s.date)+'</span>'+btn('detS','Detalhar','sm',{s:s.id})+'</div>').join('')+jaCaixa(t);
+}
+ACTS.lancar=d=>{ const i=itemDireto(T(d.id)); if(i) abrirConcluir(i); };
+ACTS.pularT=d=>{ acao(()=>{ const t=T(d.id), f=t.fl||(t.fl={}); f.preSkip=true; f.modo=t.cov==='s'?'resumo':'novo'; },'Teste pulado'); abrirItem('novo:'+d.id); };
+ACTS.matOk=d=>{ acao(()=>{ const t=T(d.id); concluir(itemDireto(t)); trazerParaHoje(t); },'Agora as questões, com o conteúdo fresco'); abrirItem('novo:'+d.id); };
+ACTS.verTema=d=>abrirItem('tema:'+d.id);
+function decisao(t,q,c){ // o que o resultado do teste decidiu
+  const p=pct(c,q), f=p>=80?0:p>=50?1:2, k=[['80% ou mais','Pula a aula e faz só mais '+R().confirma+' questões'],['De 50 a 79%',t.cov==='n'?'Aula acelerada, focando no que errou':'Lê o resumo e vai para as questões'],['Abaixo de 50%','Estuda como tema novo, com calma']];
+  abrir(topo(t.name,'Resultado do teste')+'<div class="ctr mt"><div class="deciP">'+p+'%</div><div class="muted">'+c+' de '+q+' · não conta na sua porcentagem</div></div><div class="deci">'+k.map((x,i)=>'<div class="'+(i===f?'on':'')+'"><small>'+x[0]+(i===f?' · foi o seu caso':'')+'</small><b>'+(i===f?'→ ':'')+x[1]+'</b></div>').join('')+'</div>'+(focoReler(t).length?'<p class="onde" style="margin-bottom:14px"><b>Capriche em:</b> '+focoReler(t).map(x=>esc(minus(x.p))).join(', ')+'.</p>':'')+btn('verTema','Ver o próximo passo','pri big full',{id:t.id})+'<div class="ctr mt">'+btn('fechar','Fazer depois','ghost sm')+'</div>');
+}
 const chip=(cls,key,tit,sub,extra)=>'<div class="chip '+cls+'"'+(key?' role="button" tabindex="0" data-act="item" data-key="'+esc(key)+'" draggable="true"':'')+'><b>'+esc(tit)+'</b>'+(sub?'<small>'+sub+'</small>':'')+(extra||'')+'</div>';
-function resumoTema(t){ const k=passoAtual(t); const fo=forma(t); return (t.urg?'🚑 ':'')+AREA_CURTA[t.area]+' · '+(t.fl&&k?'em andamento: '+PASSO_NOME[k].toLowerCase():fo==='raro'?'raro, versão curta':(t.cov==='s'?'resumo':t.cov==='p'?'resumo + aula':'aula')+' + '+totalPrev(t)+' questões'); }
+function resumoTema(t){ const k=passoAtual(t); const fo=forma(t); return (t.urg?'🚑 ':'')+AREA_CURTA[t.area]+' · '+(t.fl&&k?etapaTxt(t):fo==='raro'?'raro, versão curta':(t.cov==='s'?'resumo':t.cov==='p'?'resumo + aula':'aula')+' + '+totalPrev(t)+' questões'); }
+const emAndamento=f=>!!(f.k&&f.k.startsWith('novo:')&&f.tid&&T(f.tid)&&passoAtual(T(f.tid)));
+const faltaParte=f=>{ const t=f.tid&&T(f.tid); return t&&d1Pendente(t)?' · falta a 2ª parte':''; };
 function itensDia(d,p){
   const h=today(), D=S.days[d]||{}, out=[];
-  for(const f of (D.feitos||[])) if(f.tit!=='Anki') out.push(chip('ok '+(AREA_CLS[f.area]||''),null,'✓ '+f.tit,esc(f.info)));
-  if(d===h) for(const i of agenda()){ if(i.tipo==='anki'||i.tipo==='erros') continue; out.push(chip(i.t?AREA_CLS[i.t.area]:'',i.key,i.ic+' '+i.tit,(i.t?AREA_CURTA[i.t.area]+' · ':'')+(i.tipo==='rev'?'revisão · ':i.tipo==='novo'?'tema novo · ':'')+(i.q||i.dep?(i.q||i.dep)+' questões':'sem questões'))); }
+  for(const f of (D.feitos||[])) if(f.tit!=='Anki'&&!(d===h&&emAndamento(f))){ const t=f.tid&&T(f.tid), meio=t&&f.k&&(passoAtual(t)||d1Pendente(t)); out.push(chip((meio?'meio ':'ok ')+(AREA_CLS[f.area]||''),t?'tema:'+t.id:null,(meio?'':'✓ ')+f.tit,esc(f.info)+(meio?' · '+etapaTxt(t):''),meio?risquinhos(t):'')); }
+  if(d===h) for(const i of agenda()){ if(i.tipo==='anki'||i.tipo==='erros') continue; out.push(chip(i.t?AREA_CLS[i.t.area]:'',i.key,i.ic+' '+i.tit,(i.t?AREA_CURTA[i.t.area]+' · ':'')+(i.tipo==='rev'?'revisão · ':i.tipo==='novo'?etapaTxt(i.t)+(i.q?' · ':''):i.tipo==='d1'?'2ª parte · ':'')+(i.q?i.q+' questões':i.tipo==='novo'?'':'sem questões'),i.tipo==='novo'?risquinhos(i.t):'')); }
   if(d>h){
     const atual=segunda(d)===segunda(h), pp=atual?papel(d):'estudo';
     if(p&&atual&&diaDoTeste(d)&&!p.misto.ok) out.push(pp==='sim'?chip('','misto','📝 Simulado',R().simulado+' questões'):temMisto()?chip('','misto','🔀 Bloco misto',qMisto(d)+' questões'):'');
-    if(p) for(const t of existe(Object.keys(p.dia).filter(i=>p.dia[i]===d)).filter(t=>!t.studied)) out.push(chip(AREA_CLS[t.area],'novo:'+t.id,'📘 '+t.name,AREA_CURTA[t.area]+' · tema novo · '+custo(t,d)+' questões'));
-    for(const t of S.topics.filter(t=>d1Pendente(t)&&t.fl.d1Day===d)) out.push(chip(AREA_CLS[t.area],'d1:'+t.id,'🌱 '+t.name,'2ª parte · '+qPasso(t,'d1',d)+' questões'));
+    if(p) for(const t of existe(Object.keys(p.dia).filter(i=>p.dia[i]===d)).filter(t=>!t.studied)) out.push(chip(AREA_CLS[t.area],'novo:'+t.id,'📘 '+t.name,AREA_CURTA[t.area]+' · '+(t.fl?etapaTxt(t):'tema novo')+' · '+custo(t,d)+' questões',risquinhos(t)));
+    for(const t of S.topics.filter(t=>d1Pendente(t)&&t.fl.d1Day===d)) out.push(chip(AREA_CLS[t.area],'d1:'+t.id,'🌱 '+t.name,'2ª parte · '+qPasso(t,'d1',d)+' questões',risquinhos(t)));
     for(const t of revisoesDo(d)) out.push(chip(AREA_CLS[t.area],'rev:'+t.id,'🔁 '+t.name,'revisão · '+qRevisao(t)+' questões'));
   }
   return out.filter(Boolean);
@@ -1304,7 +1387,7 @@ ACTS.folga=d=>acao(()=>{ dia(today()).folga=+d.n; replanejar(); });
 ACTS.testeHoje=()=>acao(()=>{ semAtual().misto.dia=today(); delete dia(today()).semTeste; },'Está na lista de hoje');
 ACTS.testeOutro=()=>acao(()=>{ dia(today()).semTeste=true; },dow(today())===0?'Tudo bem, esta semana fica sem.':'Passou para outro dia');
 ACTS.trocaMisto=()=>acao(()=>{ semAtual().misto.tipo='misto'; },'Troquei por um bloco misto');
-let miN=0;
+let miN=0, umaK=null;
 ACTS.outraOp=()=>{ miN++; render(); };
 ACTS.querMais=()=>{ const l=maisOpcoes(), o=l[miN%l.length]; miN=0; if(o) acao(()=>querMais(o),'Entrou na lista de hoje'); };
 const chaveRun=i=>i.key+(i.passo||'');
@@ -1316,8 +1399,9 @@ function cartaoAgora(it){
     return '<section class="card agora"><div class="row nw" style="align-items:center;gap:14px"><div style="font-size:2.2rem">'+(tem?'🎉':'😌')+'</div><div><h2 style="margin:0">'+(tem?'Lista de hoje completa!':papel(h)==='livre'?'Dia de descanso':'Nada pendente')+'</h2><p class="muted small" style="margin:3px 0 0">'+(tem?'Você fez '+pl(tem,'questão','questões')+'. Pode parar por aqui, ou seguir um passo de cada vez.':falta?'Hoje pode ficar assim, sem cobrança.':'Se der vontade, o próximo passo está aqui.')+'</p></div></div>'+(o?'<div class="maisQ '+(o.t?AREA_CLS[o.t.area]:'')+'"><span class="selo">QUERO MAIS</span><h3>'+(o.tipo==='rev'?'🔁 ':o.tipo==='mini'?'🔀 ':'📘 ')+esc(o.t?o.t.name:'Questões misturadas')+'</h3><p class="small muted" style="margin:3px 0 0">'+(o.t?AREA_CURTA[o.t.area]+' · ':'')+o.por+' · '+o.q+' questões'+(o.t&&o.tipo==='novo'&&o.t.notes?' · você já tem resumo':'')+'</p><div class="row mt">'+btn('querMais','Quero mais este','pri big')+(ops.length>1?btn('outraOp','Outra opção'):'')+'</div></div>':'')+'<div class="row mt"><button class="btn sm" data-tab="blocos">🧱 Fechar blocos</button>'+btn('puxar','Escolher um tema','sm')+'</div></section>';
   }
   const run=S.run&&S.run.key===chaveRun(it)?S.run:null, k=it.passo; let s='<section class="card agora '+(it.t?AREA_CLS[it.t.area]:'')+'"><div class="row sb"><span class="selo">AGORA</span><span class="row" style="gap:6px">'+(it.t?areaPill(it.t.area):'')+(it.t&&it.t.urg?'<span class="pill">🚑 urgência</span>':'')+(it.min?'<span class="pill">~'+it.min+' min</span>':'')+'</span></div><h2>'+it.ic+' '+esc(it.tit)+'</h2><p style="margin:0" class="muted">'+esc(it.desc)+'</p>';
-  if(it.tipo==='novo') s+='<div class="passos">'+[...passos(it.t),...(forma(it.t)==='cheio'&&(it.t.fl||{}).modo!=='pula'&&qPasso(it.t,'d1',h)?[['d1',false]]:[])].map(([x,ok])=>'<div class="'+(ok?'ok':x===k?'on':'')+'">'+(ok?'✓ ':'')+(x==='d1'?'2ª parte':PASSO_NOME[x])+'</div>').join('')+'</div>';
-  if(k==='pre') s+='<p class="small muted">É só um teste: não entra na sua porcentagem.</p>'; if(k==='mat'&&it.dep) s+='<p class="small muted">Depois vêm '+it.dep+' questões sobre ele, ainda hoje.</p>';
+  if(it.t&&(it.tipo==='novo'||it.tipo==='d1')) s+='<div class="passos">'+etapas(it.t).filter(e=>e.k!=='rev'&&e.k!=='firme').map((e,i)=>'<div class="'+(e.ok?'ok':e.on?'on':'')+'"><b>'+(e.ok?'✓':i+1)+'</b> '+e.nm+'<small>'+(e.ok?esc(e.res):[e.q?e.q+' questões':'',e.k==='d1'&&!e.on?e.quando:''].filter(Boolean).join(', '))+'</small></div>').join('')+'</div>';
+  if(k==='pre') s+='<p class="onde">'+ondeTeste(it.t)+'</p>'; if(k==='mat'&&it.dep) s+='<p class="small muted">Depois vêm '+it.dep+' questões sobre ele, ainda hoje.</p>';
+  if(it.t) s+=jaCaixa(it.t);
   if(it.tipo==='rev'&&acerto(it.t.id)!=null) s+='<p class="small" style="margin:10px 0 0">'+pctPill(acerto(it.t.id))+'</p>';
   if(it.tipo==='misto'||it.tipo==='mini') s+='<div class="mt">'+composicao(it.q).map(o=>'<div class="'+AREA_CLS[o.a]+'" style="margin-bottom:9px"><div class="row sb small"><span class="row" style="gap:6px"><i class="dot"></i><b>'+AREA_CURTA[o.a]+'</b></span><b>'+o.q+'</b></div><div class="small muted">'+o.temas.map(t=>esc(t.name)).join(' · ')+'</div></div>').join('')+'<p class="small muted">No CAPIMED, filtre pelas provas dos últimos 3 anos, com ENAMED na frente, e embaralhe.</p></div>';
   if(it.tipo==='erros') return s+'<div class="row mt"><button class="btn pri big" data-tab="erros">Abrir o caderno</button>'+btn('feito','Concluir','big')+btn('depois','Depois','ghost',{key:it.key})+'</div></section>';
@@ -1325,18 +1409,19 @@ function cartaoAgora(it){
   if(it.tipo==='corrigir') return s+'<div class="row mt">'+btn('feito','Terminei de corrigir','pri big')+btn('novoErro','＋ Erro','big')+btn('depois','Depois','ghost',{key:it.key})+'</div></section>';
   if(it.q&&it.tipo!=='misto'&&it.tipo!=='mini'){
     const q=run?run.q:0,c=run?run.c:0;
-    s+='<div class="placar"><div class="q">'+q+'<small> / '+it.q+'</small></div><div style="flex:1"><div class="bar"><i style="width:'+clamp(100*q/it.q,0,100)+'%"></i></div><div class="small muted" style="margin-top:5px">'+(q?pl(c,'acerto','acertos')+' · '+pct(c,q)+'%':'Marque aqui conforme corrige, ou só lance o total no fim')+'</div></div></div><div class="tres">'+btn('marca','✓ Acertei','c1',{v:'c'})+btn('marca','✗ Errei','c2',{v:'e'})+btn('marca','🎲 Chute certo','c3',{v:'h'})+'</div>';
-    s+='<div class="row">'+btn('concluirQ',q>=it.q?'Concluir':'Lançar resultado','pri big')+btn('mais10','+10 questões')+btn('depois','Depois','ghost',{key:it.key});
+    if(run||umaK===chaveRun(it)) s+='<div class="placar"><div class="q">'+q+'<small> / '+it.q+'</small></div><div style="flex:1"><div class="bar"><i style="width:'+clamp(100*q/it.q,0,100)+'%"></i></div><div class="small muted" style="margin-top:5px">'+(q?pl(c,'acerto','acertos')+' · '+pct(c,q)+'%':'Marque conforme corrige')+'</div></div></div><div class="tres">'+btn('marca','✓ Acertei','c1',{v:'c'})+btn('marca','✗ Errei','c2',{v:'e'})+btn('marca','🎲 Chute certo','c3',{v:'h'})+'</div>';
+    else if(['d1','rev'].includes(it.tipo)&&relerTxt(it.t)) s+='<p class="onde">'+relerTxt(it.t)+'</p>';
+    s+='<div class="row mt">'+btn('concluirQ',q>=it.q?'Concluir':k==='pre'?'Lançar o teste':'Lançar resultado','pri big')+btn('mais10','+10 questões')+btn('depois','Depois','ghost',{key:it.key})+(run||umaK===chaveRun(it)?'':btn('umaUma','Marcar uma a uma','ghost'));
   } else s+='<div class="row mt">'+btn(it.tipo==='misto'||it.tipo==='mini'?'concluirMisto':'feito',it.tipo==='misto'||it.tipo==='mini'?'Lançar resultado':k==='mat'?'Terminei de estudar':'Concluir','pri big')+(it.tipo==='misto'?btn('testeOutro','Hoje não','ghost'):btn('depois','Depois','ghost',{key:it.key}));
   if(it.tipo==='novo') s+=(!it.t.fl?btn('trocarSug','Outro tema','ghost',{id:it.t.id}):'')+(['pre','mat'].includes(k)?btn('pularPasso','Pular esta etapa','ghost'):'');
   if(it.t) s+=btn('item','Detalhes','ghost',{key:it.key});
   return s+'</div></section>';
 }
 function meuDia(l){
-  const D=S.days[today()]||{}, f=D.feitos||[], n=l.length+f.length, fq=questoesDia(today()), tq=fq+soma(l.map(i=>(i.q||0)+(i.dep||0)));
+  const D=S.days[today()]||{}, f=(D.feitos||[]).filter(x=>!emAndamento(x)), n=l.length+f.length, fq=questoesDia(today()), tq=fq+soma(l.map(i=>(i.q||0)+(i.dep||0)));
   let s='<section class="card"><div class="row sb"><h2>Meu dia</h2><span class="small muted"><b>'+fq+'</b> de '+tq+' questões</span></div><div class="bar mt"><i style="width:'+(tq?100*fq/tq:0)+'%"></i></div><ul class="lista">';
-  s+=l.map((i,x)=>'<li class="'+(x?'':'on')+'"><span class="ico">'+i.ic+'</span><button class="tx" data-act="foco" data-key="'+esc(i.key)+'"><b>'+esc(i.tit)+'</b><span class="small muted">'+(i.t?AREA_CURTA[i.t.area]+' · ':'')+esc(i.tipo==='novo'?(i.passo==='mat'?textoMaterial(i.t):'Tema novo'):i.tipo==='rev'?'Revisão':i.tipo==='d1'?'2ª parte do tema':i.desc)+'</span></button>'+(i.q||i.dep?'<span class="pill">'+((i.q||0)+(i.dep||0))+'</span>':'')+'</li>').join('');
-  s+=f.map(i=>'<li class="feito"><span class="ico">✓</span><span class="tx"><b>'+esc(i.tit)+'</b><span class="small muted">'+esc(i.info)+'</span></span></li>').join('');
+  s+=l.map((i,x)=>'<li class="'+(x?'':'on')+'"><span class="ico">'+i.ic+'</span><button class="tx" data-act="'+(i.t&&i.tipo!=='reforco'?'item':'foco')+'" data-key="'+esc(i.key)+'"><b>'+esc(i.tit)+'</b><span class="small muted">'+(i.t?AREA_CURTA[i.t.area]+' · ':'')+esc(i.tipo==='novo'?etapaTxt(i.t):i.tipo==='rev'?'Revisão':i.tipo==='d1'?'2ª parte do tema':i.desc)+'</span></button>'+(i.q||i.dep?'<span class="pill">'+((i.q||0)+(i.dep||0))+'</span>':'')+'</li>').join('');
+  s+=f.map(i=>'<li class="feito"><span class="ico">✓</span>'+(i.tid&&T(i.tid)?'<button class="tx" data-act="verTema" data-id="'+i.tid+'">':'<span class="tx">')+'<b>'+esc(i.tit)+'</b><span class="small muted">'+esc(i.info)+faltaParte(i)+'</span>'+(i.tid&&T(i.tid)?'</button>':'</span>')+'</li>').join('');
   if(!n) s+='<li class="muted">Nada marcado para hoje.</li>';
   return s+'</ul><div class="row mt">'+btn('puxar','＋ Puxar tema','sm')+btn('novoErro','＋ Erro','sm')+'</div></section>';
 }
@@ -1345,7 +1430,7 @@ const WG={
   revisoes:['🔁','Revisões',()=>{ const h=today(), v=[...Array(7)].map((_,i)=>{ const d=addDays(h,i), q=soma(revisoesDo(d).map(t=>qRevisao(t,d))); return {d,q}; }), mx=Math.max(1,...v.map(x=>x.q)), n=revisoesDo(h).length; return ['revisoes','<div class="v">'+n+' <small>hoje</small></div><div class="d">'+(n?v[0].q+' questões':'nenhuma para hoje')+'</div><div class="mini">'+v.map((x,i)=>'<div class="'+(x.q?'':'z')+(i?'':' h')+'" data-tip="'+DIA3[dow(x.d)]+' '+brCurto(x.d)+': '+x.q+' questões"><i style="height:'+(x.q?Math.max(8,70*x.q/mx):3)+'%"></i>'+DIA3[dow(x.d)][0]+'</div>').join('')+'</div>']; }],
   areas:['🧭','Acerto por área',()=>['desempenho','<div>'+AREAS.map(a=>{ const s=statsArea(a); return '<div class="'+AREA_CLS[a]+'" style="margin-bottom:7px"><div class="row sb small" style="color:var(--ink)"><span>'+AREA_CURTA[a]+'</span><b>'+(s.p==null?'—':s.p+'%')+'</b></div><div class="bar" style="height:7px"><i style="width:'+(s.p||0)+'%"></i></div></div>'; }).join('')+'</div>']],
   fraco:['🎯','Ponto fraco',()=>{ const f=pontosFracos(); return ['desempenho',f.length?'<div style="font-weight:700;font-size:1.05rem;line-height:1.25">'+esc(f[0].sub||f[0].t.name)+'</div><div class="d">'+AREA_CURTA[f[0].t.area]+' · '+(f[0].sub?esc(f[0].t.name)+' · ':'')+esc(f[0].txt)+'</div>'+(f.length>1?'<div class="d" style="margin-top:auto">e mais '+(f.length-1)+'</div>':''):'<div class="d">Aparece quando você registrar questões e erros.</div>']; }],
-  erros:['📓','Caderno de erros',()=>{ const c=cardsPend().length; return ['erros','<div class="v">'+ativos().length+' <small>ativos</small></div><div class="d">'+pl(retestes().length,'erro para testar','erros para testar')+' hoje</div><div class="d">'+pl(c,'flashcard pendente','flashcards pendentes')+'</div>']; }],
+  erros:['📓','Caderno de erros',()=>{ const c=cardsPend().length; return ['erros','<div class="v">'+ativos().filter(e=>!erRap(e)).length+' <small>ativos</small></div><div class="d">'+pl(retestes().length,'erro para testar','erros para testar')+' hoje</div><div class="d">'+pl(c,'flashcard pendente','flashcards pendentes')+'</div>']; }],
   fila:['📥','Fila de atrasados',()=>{ const f=naFila(); return ['fila','<div class="v">'+f.length+' <small>'+(f.length===1?'tema':'temas')+'</small></div><div class="d">'+(f.length?'Entram sozinhos quando sobra espaço. Próximo: '+esc(f[0].name):'Tudo em dia.')+'</div>']; }],
   pomodoro:['🍅','Pomodoro',()=>[null,pomoWidget()]]
 };
@@ -1373,43 +1458,76 @@ const atual=()=>agenda()[0];
 ACTS.mais10=()=>{ const i=atual(), D=dia(today()); (D.mais=D.mais||{})[chaveRun(i)]=(D.mais[chaveRun(i)]||0)+10; save(); render(); };
 ACTS.pularPasso=()=>acao(()=>{ const t=atual().t, k=atual().passo, f=t.fl||(t.fl={}); if(k==='pre'){ f.preSkip=true; f.modo=t.cov==='s'?'resumo':'novo'; } else f.mat=today(); },'Etapa pulada');
 ACTS.feito=()=>{ let r; acao(()=>r=concluir(atual()),()=>r.msg||'Feito!'); };
-ACTS.marca=d=>{ const i=atual(), k=chaveRun(i); if(!S.run||S.run.key!==k) S.run={key:k,q:0,c:0}; S.run.q++; if(d.v==='c') S.run.c++; save(); render(); if(d.v!=='c') formErro({topicId:i.t.id,sub:i.sub||'',type:d.v==='h'?'chute':null}); else if(S.run.q===i.q) abrirConcluir(i); };
+ACTS.marca=d=>{ const i=atual(), k=chaveRun(i); if(!S.run||S.run.key!==k) S.run={key:k,q:0,c:0}; S.run.q++; if(d.v==='c') S.run.c++; save(); render(); if(d.v!=='c') formErro({run:k,topicId:i.t.id,sub:i.sub||'',type:d.v==='h'?'chute':null}); else if(S.run.q===i.q) abrirConcluir(i); };
+ACTS.umaUma=()=>{ umaK=chaveRun(atual()); render(); };
 ACTS.concluirQ=()=>abrirConcluir(atual());
 const passador=(id,rot,v,max)=>'<div class="f"><label for="'+id+'">'+rot+'</label><div class="step"><button class="btn" data-act="st" data-id="'+id+'" data-v="-1" aria-label="menos">−</button><input id="'+id+'" type="number" inputmode="numeric" min="0" max="'+(max||999)+'" value="'+v+'" data-inp="calc"><button class="btn" data-act="st" data-id="'+id+'" data-v="1" aria-label="mais">+</button></div></div>';
-function abrirConcluir(i){ const r=S.run&&S.run.key===chaveRun(i)?S.run:null; abrir(topo(i.tit,'Quantas você fez e quantas acertou? Chute certo conta como erro.')+'<div class="row mt nw">'+passador('cQ','Questões',r?r.q:i.q)+passador('cC','Acertos',r?r.c:'')+'</div><p id="cP" class="ctr b" style="font-size:1.6rem;min-height:1.5em;margin:14px 0"></p>'+btn('salvarQ','Salvar','pri big full',{key:i.key,p:i.passo||''})); ACTS.calc(); }
+/* onde errou: dois toques por erro */
+let det=null;
+const feitosDet=()=>soma(det.l.map(x=>x.n)), faltaDet=()=>Math.max(0,det.total-det.ja-feitosDet());
+function renderDet(){
+  const e=$('#dE'); if(!e||!det) return; while(feitosDet()>Math.max(0,det.total-det.ja)){ const u=det.l[det.l.length-1]; if(--u.n<1) det.l.pop(); }
+  const tot=det.total-det.ja, f=faltaDet(), t=det.t; if(!(tot>0)||!t){ e.innerHTML=tot>0?'<p class="small muted ctr">Escolha o tema para dizer onde errou.</p>':''; return; }
+  let s='<div class="detB"><div class="row sb"><h3>Onde você errou?</h3><span class="pill'+(f?'':' good')+'">'+(f?feitosDet()+' de '+tot:'✓ tudo detalhado')+'</span></div>'+(det.ja?'<p class="small muted" style="margin:3px 0 0">'+pl(det.ja,'erro já anotado','erros já anotados')+'.</p>':'');
+  s+=det.l.map((x,i)=>'<div class="linE"><span>'+TIPOS[x.type].ic+' <b>'+esc(x.sub)+'</b> <small class="muted">'+TIPOS[x.type].label.toLowerCase()+'</small></span><span class="row nw" style="gap:5px">'+(x.n>1?'<b class="nX">×'+x.n+'</b>':'')+(f?btn('detMais','+1 igual','sm',{i}):'')+'<button class="btn sm ghost" data-act="detTira" data-i="'+i+'" aria-label="Tirar">✕</button></span></div>').join('');
+  if(f){ s+='<p class="small" style="margin:12px 0 6px"><b>'+(tot>1?'Erro '+(feitosDet()+1)+' de '+tot+': ':'')+(det.p?esc(det.p)+'. Por quê?':'que parte do assunto?')+'</b></p>';
+    if(det.p) s+='<div class="motivos">'+Object.entries(TIPOS).map(([k,v])=>'<button data-act="detTipo" data-k="'+k+'"><span>'+v.ic+'</span>'+v.label+'</button>').join('')+'</div>'+btn('detVolta','‹ Trocar a parte','sm ghost');
+    else s+='<div class="seg">'+partesTema(t).map(p=>btn('detParte',esc(p),'sm',{p})).join('')+(det.outra?'':btn('detOutra','Outra…','sm ghost'))+'</div>'+(det.outra?'<div class="row nw mt"><input id="dO" maxlength="40" placeholder="ex.: dose de ataque" aria-label="Outra parte do assunto">'+btn('detOutraOk','Usar','')+'</div>':''); }
+  s+='<details class="mt"'+(det.cola!=null?' open':'')+'><summary>Colar linhas do Claude</summary><p class="small muted" style="margin:4px 0 8px">Copie o pedido, cole na conversa com o Claude junto com as questões erradas e traga a resposta aqui. Uma linha por erro.</p>'+btn('detPede','Copiar o pedido','sm')+'<textarea id="dC" class="mt" data-inp="detCola" aria-label="Linhas do Claude" placeholder="subtema | motivo | regra | frente | verso">'+esc(det.cola||'')+'</textarea></details></div>';
+  if(f) s+='<p class="small muted ctr" style="margin:8px 0">Sem tempo? Salve assim. O resto fica em Erros, para detalhar depois.</p>';
+  e.innerHTML=s;
+}
+ACTS.detParte=d=>{ det.p=d.p; det.outra=false; renderDet(); }; ACTS.detVolta=()=>{ det.p=null; renderDet(); };
+ACTS.detOutra=()=>{ det.outra=true; renderDet(); $('#dO').focus(); }; ACTS.detOutraOk=()=>{ const v=$('#dO').value.trim(); if(!v) return; det.p=v[0].toUpperCase()+v.slice(1); det.outra=false; renderDet(); };
+ACTS.detTipo=d=>{ const x=det.l.find(x=>x.type===d.k&&norm(x.sub)===norm(det.p)); if(x) x.n++; else det.l.push({sub:det.p,type:d.k,n:1}); det.p=null; renderDet(); };
+ACTS.detMais=d=>{ if(faltaDet()) det.l[d.i].n++; renderDet(); }; ACTS.detTira=d=>{ const x=det.l[d.i]; if(--x.n<1) det.l.splice(d.i,1); renderDet(); };
+ACTS.detCola=(d,e)=>{ det.cola=e.value; };
+ACTS.detPede=()=>{ const x=pedidoClaude(det.t,det.l); (navigator.clipboard?navigator.clipboard.writeText(x):Promise.reject()).then(()=>toast('Copiado. Cole na conversa com o Claude e acrescente as questões.')).catch(()=>{ det.cola=x; renderDet(); toast('Não consegui copiar sozinho. Copie o texto da caixa.'); }); };
+function salvaDet(s,D,run){ // grava o detalhe junto com o lançamento
+  for(const id of (run&&run.er)||[]){ const e=S.errors.find(x=>x.id===id); if(e&&e.topicId===s.topicId) e.sid=s.id; }
+  detalhar(s,D.l); let r=null; if((D.cola||'').trim()) r=importarLinhas(D.cola,{s});
+  const l=errosSessao(s.id), tx=partesTxt(l,2), f=((S.days[today()]||{}).feitos||[]).filter(x=>x.tid===s.topicId).pop(); if(tx&&f&&s.date===today()) f.info=s.c+'/'+s.q+' · '+pct(s.c,s.q)+'% · '+tx;
+  return (tx?' Você errou '+tx+'.':'')+(r&&r.falhas.length?' '+pl(r.falhas.length,'linha não entrou','linhas não entraram')+': '+r.falhas[0].m+'.':'');
+}
+ACTS.detS=d=>{ const s=S.sessions.find(x=>x.id===d.s), t=T(s.topicId), l=errosSessao(s.id); det={t,ja:soma(l.map(nErro)),l:[],p:null,total:s.q-s.c}; abrir(topo(t.name,s.c+' de '+s.q+' em '+brCurto(s.date)+(l.length?' · já anotado: '+esc(partesTxt(l)):''))+'<div id="dE" class="mt"></div><div class="mt">'+btn('salvarDet','Salvar','pri big full',{s:s.id})+'</div><div class="ctr mt">'+btn('semDet','Deixar sem detalhar','sm ghost',{s:s.id})+'</div>'); renderDet(); };
+ACTS.salvarDet=d=>{ const D=det, s=S.sessions.find(x=>x.id===d.s); if(!D.l.length&&!(D.cola||'').trim()) return toast('Toque na parte e no motivo de pelo menos um erro.'); fechar(); acao(()=>salvaDet(s,D),m=>'Salvo.'+m); };
+ACTS.semDet=d=>{ fechar(); acao(()=>{ S.sessions.find(x=>x.id===d.s).semDet=true; },'Certo, fica sem detalhe'); };
+function abrirConcluir(i){ const r=S.run&&S.run.key===chaveRun(i)?S.run:null; det={t:i.t,ja:soma(((r&&r.er)||[]).map(id=>S.errors.some(e=>e.id===id)?1:0)),l:[],p:null,total:0}; abrir(topo((i.passo==='pre'?'Teste: ':'')+i.tit,i.passo==='pre'?'Quantas acertou antes de estudar? Não conta na sua porcentagem: serve para o app decidir se você precisa da aula.':'Quantas você fez e quantas acertou? Chute certo conta como erro.')+'<div class="row mt nw">'+passador('cQ','Questões',r?r.q:i.q)+passador('cC','Acertos',r?r.c:'')+'</div><p id="cP" class="ctr b" style="font-size:1.6rem;min-height:1.5em;margin:14px 0"></p><div id="dE" class="mb"></div>'+btn('salvarQ','Salvar','pri big full',{key:i.key,p:i.passo||''})); ACTS.calc(); }
 ACTS.st=d=>{ const e=$('#'+d.id); e.value=Math.max(0,(+e.value||0)+ +d.v); ACTS.calc(); };
-ACTS.calc=()=>{ const q=$('#cQ'); if(!q) return; const a=+q.value,c=$('#cC').value; $('#cP').textContent=a&&c!==''&&+c<=a?pct(+c,a)+'%':''; };
-ACTS.salvarQ=d=>{ const q=+$('#cQ').value, cv=$('#cC').value, c=+cv, i=agenda().find(x=>x.key===d.key&&(x.passo||'')===d.p); if(!(q>0)) return toast('Informe quantas questões você fez.'); if(cv===''||c>q||c<0) return toast('Os acertos precisam ficar entre 0 e '+q+'.'); if(!i) return fechar(); fechar(); let r; acao(()=>r=concluir(i,Math.round(q),Math.round(c)),()=>r.p+'%. '+(r.msg||'Registrado.')); };
+ACTS.calc=()=>{ const q=$('#cQ'); if(!q) return; const a=+q.value,c=$('#cC').value; const ok=a&&c!==''&&+c<=a&&+c>=0; $('#cP').textContent=ok?pct(+c,a)+'%':''; if(det&&$('#dE')){ det.total=ok?Math.round(a-c):0; renderDet(); } };
+ACTS.salvarQ=d=>{ const q=+$('#cQ').value, cv=$('#cC').value, c=+cv, acha=x=>x&&x.key===d.key&&(x.passo||'')===d.p, i=agenda().find(acha)||[itemDireto(T(d.key.split(':')[1]))].find(acha); if(!(q>0)) return toast('Informe quantas questões você fez.'); if(cv===''||c>q||c<0) return toast('Os acertos precisam ficar entre 0 e '+q+'.'); if(!i) return fechar(); const D=det, run=S.run&&S.run.key===chaveRun(i)?S.run:null; fechar(); let r, mx=''; const teste=i.passo==='pre'; umaK=null; acao(()=>{ r=concluir(i,Math.round(q),Math.round(c)); if(r.s) mx=salvaDet(r.s,D,run); if(i.t&&passoAtual(i.t)&&semAtual().dia[i.t.id]!==today()){ trazerParaHoje(i.t); } return r; },()=>teste?'Teste registrado.'+mx:r.p+'%.'+mx+' '+(r.msg||'Registrado.')); if(teste) decisao(i.t,Math.round(q),Math.round(c)); };
 ACTS.concluirMisto=()=>abrir(topo('Questões misturadas','Se quiser lançar só o total, preencha uma área.')+'<table class="mt"><tr><th>Área</th><th>Questões</th><th>Acertos</th></tr>'+composicao(atual().q).map((o,i)=>'<tr><td>'+areaPill(o.a)+'</td><td><input type="number" inputmode="numeric" min="0" class="mQ" data-a="'+esc(o.a)+'" value="'+o.q+'" aria-label="Questões"></td><td><input type="number" inputmode="numeric" min="0" class="mC" aria-label="Acertos"></td></tr>').join('')+'</table><div class="mt">'+btn('salvarMisto','Salvar','pri big full')+'</div>');
 ACTS.salvarMisto=()=>{ const Q=[...document.querySelectorAll('.mQ')],C=[...document.querySelectorAll('.mC')]; const a=Q.map((e,i)=>({a:e.dataset.a,q:C[i].value===''?0:+e.value||0,c:+C[i].value||0})).filter(x=>x.q); if(!a.length) return toast('Preencha os acertos de pelo menos uma área.'); if(a.some(x=>x.c>x.q)) return toast('Há mais acertos do que questões.'); const i=agenda().find(x=>x.tipo==='misto'||x.tipo==='mini'); fechar(); if(!i) return; let r; acao(()=>r=concluir(i,0,0,a),()=>r.p+'% nas misturadas'); };
 
 /* ================== Detalhe do tema ou item ================== */
 ACTS.item=d=>abrirItem(d.key);
 function abrirItem(key){
-  const [k,id]=key.split(':'), h=today(), seg=segunda(h), p=semAtual(), t=id&&T(k==='ref'?id.split('|')[0]:id);
+  let [k,id]=key.split(':'); const h=today(), seg=segunda(h), p=semAtual(), t=id&&T(k==='ref'?id.split('|')[0]:id);
+  if(t&&['novo','rev','d1','tema'].includes(k)){ const x=itemDireto(t); k=!x?'tema':x.tipo!=='novo'||p.dia[t.id]||pendentes(p).includes(t)||k==='novo'?x.tipo:'tema'; key=k+':'+t.id; } // a etapa pode ter mudado
   const cur=k==='novo'?p.dia[id]:k==='rev'?t.revDay:k==='d1'?t.fl.d1Day:k==='misto'?p.misto.dia:null;
   let s=topo(t?t.name:p.misto.tipo==='sim'?'Simulado da semana':'Bloco misto da semana',t?areaPill(t.area)+' '+nivelPill(t.level)+(t.bloco?' <span class="pill">bloco '+t.bloco+'</span>':'')+(t.urg?' <span class="pill">🚑 urgência</span>':''):'Escolha o dia que ficar melhor. Nada é fixo.');
+  if(t) s+='<h3 class="mt">O que fazer</h3>'+trilha(t);
   if(['novo','rev','d1','misto'].includes(k)&&!(k==='novo'&&t.studied)){
-    s+='<h3 class="mt" style="margin-bottom:7px">Quando?</h3><div class="dias">'+[...Array(7)].map((_,i)=>{ const d=addDays(seg,i); return '<button class="btn '+(cur===d?'on':'')+'" data-act="mover" data-key="'+esc(key)+'" data-dest="'+d+'"'+(d<h?' disabled':'')+'>'+DIA3[dow(d)]+'<br>'+d.slice(8)+'</button>'; }).join('')+'</div>';
-    s+='<div class="row mt">'+(k==='novo'?btn('mover','O app escolhe','sm',{key,dest:'pool'}):'')+(k==='rev'?btn('mover','Próxima semana','sm',{key,dest:addDays(seg,7)}):'')+btn('fazerAgora','▶ Fazer agora','sm pri',{key})+'</div>';
+    s+='<h3 class="mt" style="margin-bottom:7px">'+(t?'Mudar o dia':'Quando?')+'</h3><div class="dias">'+[...Array(7)].map((_,i)=>{ const d=addDays(seg,i); return '<button class="btn '+(cur===d?'on':'')+'" data-act="mover" data-key="'+esc(key)+'" data-dest="'+d+'"'+(d<h?' disabled':'')+'>'+DIA3[dow(d)]+'<br>'+d.slice(8)+'</button>'; }).join('')+'</div>';
+    s+='<div class="row mt">'+(k==='novo'?btn('mover','O app escolhe','sm',{key,dest:'pool'}):'')+(k==='rev'?btn('mover','Próxima semana','sm',{key,dest:addDays(seg,7)}):'')+(t?'':btn('fazerAgora','▶ Fazer agora','sm pri',{key}))+'</div>';
   }
   abrir(s+(t?detalheTema(t):''));
 }
-ACTS.fazerAgora=d=>{ const [k]=d.key.split(':'); fechar(); if(S.ui.tab!=='inicio') S.ui.tab='inicio'; acao(()=>{ const p=semAtual(),id=d.key.split(':')[1],h=today(); if(k==='novo'){ if(p.extra.includes(id)){ p.extra=p.extra.filter(x=>x!==id); p.puxados.push(id); } trazerParaHoje(T(id)); } if(k==='rev') T(id).revDay=T(id).revFix=h; if(k==='d1') T(id).fl.d1Day=h; if(k==='misto'){ p.misto.dia=h; delete dia(h).semTeste; } dia(h).foco=d.key; },'Está no cartão Agora'); scrollTo(0,0); };
+ACTS.fazerAgora=d=>{ const [k]=d.key.split(':'); fechar(); if(d.uma){ const i=itemDireto(T(d.key.split(':')[1])); umaK=i&&chaveRun(i); } if(S.ui.tab!=='inicio') S.ui.tab='inicio'; acao(()=>{ const p=semAtual(),id=d.key.split(':')[1],h=today(); if(k==='novo'){ if(p.extra.includes(id)){ p.extra=p.extra.filter(x=>x!==id); p.puxados.push(id); } trazerParaHoje(T(id)); } if(k==='rev') T(id).revDay=T(id).revFix=h; if(k==='d1') T(id).fl.d1Day=h; if(k==='misto'){ p.misto.dia=h; delete dia(h).semTeste; } dia(h).foco=d.key; },'Está no cartão Agora'); scrollTo(0,0); };
 function detalheTema(t){
   const l=S.sessions.filter(s=>s.topicId===t.id).slice(-8).reverse(), p=semAtual(), est=statsTema(t.id), na=[...p.core,...p.fila,...p.raros,...p.puxados].includes(t.id), er=S.errors.filter(e=>e.topicId===t.id&&!e.out);
   const nm={pre:'Teste (não conta)',pos:'1ª parte',d1:'2ª parte',rev:'Revisão',revp:'Revisão (parte)',pula:'Confirmação',curta:'Versão curta',dose:'Reforço',reforco:'Reforço',tema:'Avulso'};
-  let s='<div class="mt row">'+pctPill(est.p)+(t.nextReview?'<span class="pill">🔁 revisão em '+brCurto(t.revDay||t.nextReview)+'</span>':'')+(t.fila?'<span class="pill warn">na fila</span>':'')+(t.studied?'<span class="pill good">✓ estudado</span>':'')+'</div>';
+  let s='<div class="mt row">'+pctPill(est.p)+(t.fila?'<span class="pill warn">na fila</span>':'')+(t.studied?'<span class="pill good">✓ estudado</span>':'')+'</div>';
   s+='<div class="row mt"><div class="f"><label>Prioridade</label><select data-chg="tNivel" data-id="'+t.id+'">'+[[3,'Alta'],[2,'Média'],[1,'Raro']].map(([v,n])=>'<option value="'+v+'"'+(t.level===v?' selected':'')+'>'+n+'</option>').join('')+'</select></div><div class="f"><label>Tenho resumo?</label><select data-chg="tCov" data-id="'+t.id+'">'+[['s','Sim, completo'],['p','Só uma parte'],['n','Não']].map(([v,n])=>'<option value="'+v+'"'+(t.cov===v?' selected':'')+'>'+n+'</option>').join('')+'</select></div></div>';
-  if(l.length) s+='<h3 class="mt">Histórico</h3><table>'+l.map(x=>'<tr><td>'+brCurto(x.date)+'</td><td>'+(nm[x.kind]||'Questões')+'</td><td class="n">'+x.c+'/'+x.q+' · '+pct(x.c,x.q)+'%</td></tr>').join('')+'</table>';
+  if(l.length) s+='<h3 class="mt">Histórico</h3><table>'+l.map(x=>'<tr><td>'+brCurto(x.date)+'</td><td>'+(nm[x.kind]||'Questões')+(errosSessao(x.id).length?'<br><span class="small muted">errou '+esc(partesTxt(errosSessao(x.id)))+'</span>':'')+'</td><td class="n">'+x.c+'/'+x.q+' · '+pct(x.c,x.q)+'%</td></tr>').join('')+'</table>';
   if(er.length) s+='<h3 class="mt">Erros ativos</h3>'+er.slice(0,5).map(e=>'<p class="small" style="margin:6px 0 0">'+TIPOS[e.type].ic+' <b>'+esc(e.sub||TIPOS[e.type].label)+'</b> '+esc(e.rule)+'</p>').join('');
-  s+='<div class="row mt">'+(!t.studied?(na?(btn('praFila','📥 Mandar para a fila','sm',{id:t.id})+btn('trocarEste','🔄 Trocar por outro','sm',{id:t.id})):btn('escolher','＋ Trazer para esta semana','sm pri',{id:t.id}))+(!t.fl&&!comTeste(t)&&forma(t)==='cheio'?btn('jaTeste','🎯 Já estudei: quero o teste','sm',{id:t.id}):'')+btn('jaSei','✓ Já domino, marcar como feito','sm',{id:t.id}):'')+btn('novoErro','＋ Erro','sm',{id:t.id})+btn('regAvulso','✍️ Lançar questões','sm',{id:t.id})+(d1Pendente(t)?btn('pularD1','Dispensar a 2ª parte','sm ghost',{id:t.id}):'')+'</div>';
+  s+='<div class="row mt">'+(!t.studied?(na?(btn('praFila','📥 Mandar para a fila','sm',{id:t.id})+btn('trocarEste','🔄 Trocar por outro','sm',{id:t.id})):btn('escolher','＋ Trazer para esta semana','sm pri',{id:t.id}))+btn('jaSei','✓ Já domino, marcar como feito','sm',{id:t.id}):'')+btn('novoErro','＋ Erro','sm',{id:t.id})+btn('regAvulso','✍️ Lançar questões','sm',{id:t.id})+(d1Pendente(t)?btn('pularD1','Dispensar a 2ª parte','sm ghost',{id:t.id}):'')+'</div>';
   return s;
 }
 ACTS.tNivel=(d,e)=>{ T(d.id).level=+e.value; if(T(d.id).studied) agendarTema(T(d.id)); save(); render(); };
 ACTS.tCov=(d,e)=>{ const t=T(d.id); t.cov=e.value; t.notes=e.value==='s'; save(); render(); };
 ACTS.praFila=d=>{ fechar(); acao(()=>{ const t=T(d.id); tirarDaSemana(semAtual(),d.id); const D=dia(today()); D.pulados=(D.pulados||[]).concat(d.id); D.forc=(D.forc||[]).filter(k=>k!=='novo:'+d.id); if(t.level>1) t.fila=today(); },'Foi para a fila'); };
-ACTS.jaTeste=d=>{ fechar(); acao(()=>{ const t=T(d.id); t.teste=true; if(!obrigatorios(semAtual()).some(x=>x.id===t.id)) puxar(t.id); },'Ele começa com um teste de '+R().teste+' questões. Com 80% ou mais, pula a aula.'); };
+ACTS.jaTeste=d=>{ acao(()=>{ const t=T(d.id); t.teste=true; if(t.fl) delete t.fl.preSkip; if(!obrigatorios(semAtual()).some(x=>x.id===t.id)) puxar(t.id); },'Boa! Então começa por um teste de '+R().teste+' questões.'); if($('#dlg').open) abrirItem('novo:'+d.id); };
 ACTS.jaSei=d=>{ fechar(); acao(()=>{ const t=T(d.id); t.manual=today(); concluirTema(t); t.feitoEm=null; agendarTema(t); },'Marcado como feito. Ele continua aparecendo no bloco misto.'); };
 ACTS.pularD1=d=>{ fechar(); acao(()=>{ const t=T(d.id); t.fl.d1Skip=true; agendarTema(t); },'Dispensado'); };
 
@@ -1433,7 +1551,7 @@ VIEWS.semana=()=>{
   if(!p) return s+'<div class="card empty">Sem registro desta semana.</div>';
   const g=progresso(p), grupo=(tit,ids,sub)=>{ const l=existe(ids).filter(t=>!t.studied&&!p.dia[t.id]); return l.length?'<h3 class="mt">'+tit+' <span class="muted">('+l.length+')</span></h3>'+(sub?'<p class="small muted" style="margin:2px 0 0">'+sub+'</p>':'')+'<div class="pgrid">'+l.map(t=>'<div role="button" tabindex="0" class="chip '+AREA_CLS[t.area]+'" data-act="item" data-key="'+(ehAtual?'novo:':'tema:')+t.id+'"'+(ehAtual?' draggable="true"':'')+'><b>'+esc(t.name)+'</b><small>'+resumoTema(t)+'</small><span class="peso p'+PESO[carga(t)]+'" style="margin-top:6px"><i></i><i></i><i></i> '+CARGA_NOME[carga(t)]+'</span></div>').join('')+'</div>':''; };
   if(!ehAtual&&seg>cs) s+='<div class="aviso"><span>👀</span><div>Prévia. A lista final é montada quando a semana começa, já com o que estiver na fila.</div></div>';
-  s+='<section class="card"><h2>Seus dias</h2><p class="small muted" style="margin:2px 0 0">O app distribui sozinho. Toque em um cartão para mudar o dia'+(innerWidth>900?', ou arraste':'')+'.</p>'+linhaTempo(seg,p)+legenda()+'</section>';
+  s+='<section class="card"><h2>Seus dias</h2><p class="small muted" style="margin:2px 0 0">Toque em um tema para ver as etapas e lançar as questões'+(innerWidth>900?'':', ou mudar o dia')+''+(innerWidth>900?'. Arraste para mudar o dia':'')+'.</p>'+linhaTempo(seg,p)+legenda()+'</section>';
   if(seg>=cs||p.fechada){
     s+='<section class="card pool"'+(ehAtual?' data-drop="pool"':'')+' style="padding:18px"><div class="row sb"><div><h2>'+(p.fechada?'O que ficou desta semana':'Ainda sem dia')+'</h2><span class="small muted">'+g.f+' de '+pl(g.n,'tema feito','temas feitos')+'</span></div>'+(ehAtual?'<div class="row">'+'<button class="btn sm" data-tab="blocos">🧱 Fechar blocos</button>'+btn('puxar','＋ Puxar tema','sm pri')+'</div>':'')+'</div>'+(g.n?'<div class="bar mt"><i style="width:'+100*g.f/g.n+'%"></i></div>':'');
     const v=grupo(info.tipo==='puxado'?'Essenciais da semana':'Temas do bloco',p.core)+grupo('Puxados por você',p.puxados)+grupo('Da fila',p.fila)+grupo('Raros, em versão curta',p.raros)+grupo('Extras',p.extra,'O que não couber fica na fila e volta sozinho.');
@@ -1471,6 +1589,7 @@ VIEWS.como=()=>{
   +c('➕','Terminou e quer mais?','<p>Toque em <b>Quero mais</b>, quantas vezes quiser. Ele oferece o mais útil: revisão que está vencendo, tema que falta para fechar o bloco, tema atrasado ou tema do próximo bloco.</p>')
   +c('🧱','Semana tranquila','<p>Abra <b>Fechar blocos</b>. Os quase completos vêm primeiro. Marque um ou vários temas e mande para hoje ou para a semana. Tudo que você adianta sai das semanas seguintes.</p>')
   +c('📘','Um tema novo','<ol><li>Você estuda a aula ou o seu resumo.</li><li>Faz a <b>1ª parte das questões logo depois</b>, no mesmo dia.</li><li>Faz a <b>2ª parte no dia seguinte</b>, para fixar. Se o dia seguinte já estiver cheio, ela vai para o próximo com espaço.</li></ol><p>Tema importante sem resumo tem '+(r.posAlta+r.d1Alta)+' questões, metade em cada dia. Se já tem resumo, são '+(r.posAlta+r.d1AltaRes)+', contando um teste de '+r.teste+' antes de estudar. Tema médio ou raro é menor e fecha no mesmo dia.</p><p><b>Foi bem no teste (80% ou mais)?</b> Pula a aula e faz só mais '+r.confirma+'.</p>')
+  +c('✍️','Como registrar','<p><b>Toque em qualquer tema</b>, na semana ou em Meu dia. Abrem as etapas numeradas, e a etapa da vez tem o botão para lançar.</p><p>Lance o <b>total de uma vez</b>: quantas fez e quantas acertou. Se errou alguma, a mesma tela pergunta <b>que parte do assunto</b> e <b>por quê</b>, dois toques por erro. Com isso o app diz o que reler antes da revisão e mostra em Desempenho onde você mais erra. Se estiver sem tempo, salve assim mesmo e detalhe depois, em Erros.</p><p>No <b>teste rápido</b>, faça '+r.teste+' questões do tema no CAPIMED antes de estudar e lance quantas acertou. Não conta na porcentagem. O app responde na hora se você pula a aula, lê o resumo ou estuda como novo.</p><p>O teste aparece nos temas em que você tem resumo. Nos outros, toque em <b>Já estudei este tema</b> para liberar.</p>')
   +c('🔁','Revisão','<p>Tema <b>abaixo de 80%</b> volta sozinho, e volta mais rápido quanto menor o acerto. Com <b>80% ou mais</b>, ele não tem revisão só dele: aparece nas questões misturadas e nos simulados. Se você errar duas vezes ali e anotar, ele volta para a revisão.</p>')
   +c('📝','Simulado e bloco misto','<p>Uma vez por semana entra um dos dois, no dia que você quiser. O simulado ocupa o dia todo, e a correção pode ficar para o dia seguinte. Ele é a cada 15 dias e passa a ser toda semana em julho.</p>')
   +c('☀️','Um dia de exemplo','<p>Dia normal, em março, com '+r.total2+' questões:</p><ul><li>20 de revisão de um tema que estava em 74%</li><li>20 da 2ª parte do tema de ontem</li><li>Aula ou resumo de um tema novo + 20 questões</li><li>Um tema com resumo: teste de 10 + 10 questões</li><li>20 misturadas, do que você já sabe</li></ul>')
@@ -1491,13 +1610,14 @@ ACTS.motivo=(d,el)=>{ fe.type=d.k; document.querySelectorAll('.motivos button').
 ACTS.subE=d=>{ $('#eS').value=d.s; };
 ACTS.salvarErro=()=>{ const tx=$('#eT').value.trim(), at=fe.topicId&&T(fe.topicId), t=at&&tx===AREA_CURTA[at.area]+': '+at.name?at:acharTema(tx); if(!t) return toast('Escolha o tema da lista.'); if(!fe.type) return toast('Toque no motivo do erro.');
   const o={topicId:t.id,type:fe.type,sub:$('#eS').value.trim(),rule:$('#eR').value.trim(),front:$('#eQ').value.trim(),back:$('#eB').value.trim()}, id=fe.id; fechar();
-  acao(()=>{ if(id){ Object.assign(S.errors.find(e=>e.id===id),o); if(t.studied) agendarTema(t); } else novoErro(o); const f=subFracos().find(x=>x.t.id===t.id&&norm(x.sub)===norm(o.sub)); return f; },f=>f&&!id?'Segundo erro em "'+o.sub+'": virou ponto fraco e ganha reforço':'Erro salvo. '+TIPOS[o.type].acao); };
+  acao(()=>{ if(id){ Object.assign(S.errors.find(e=>e.id===id),o); if(o.rule||o.front) delete S.errors.find(e=>e.id===id).rapido; if(t.studied) agendarTema(t); } else { const n=novoErro(o); if(fe.run&&S.run&&S.run.key===fe.run) (S.run.er=S.run.er||[]).push(n.id); } const f=subFracos().find(x=>x.t.id===t.id&&norm(x.sub)===norm(o.sub)); return f; },f=>f&&!id?'Segundo erro em "'+o.sub+'": virou ponto fraco e ganha reforço':'Erro salvo. '+TIPOS[o.type].acao); };
 VIEWS.erros=()=>{
-  const ab=S.ui.a||'hoje', ac=acoesErro(), rt=retestes(), cp=cardsPend(), arm=[...S.errors.filter(e=>e.type==='desatencao'&&!e.out),...S.traps];
-  let s='<div class="row sb mb"><div><h1>Caderno de erros</h1><span class="muted">O erro sai depois de 2 acertos em dias diferentes.</span></div><div class="row">'+btn('colar','📋 Colar linhas','')+btn('novoErro','＋ Erro','pri')+'</div></div><div class="seg mb">'+[['hoje','Para hoje ('+(ac.length+rt.length)+')'],['caderno','Caderno ('+ativos().length+')'],['cards','Flashcards ('+cp.length+')'],['arm','Armadilhas ('+arm.length+')']].map(([k,n])=>btn('abaE',n,ab===k?'on':'',{k})).join('')+'</div>';
+  const adet=aDetalhar(), ab=S.ui.a||'hoje', ac=acoesErro(), rt=retestes(), cp=cardsPend(), arm=[...S.errors.filter(e=>e.type==='desatencao'&&!e.out&&!erRap(e)),...S.traps];
+  let s='<div class="row sb mb"><div><h1>Caderno de erros</h1><span class="muted">Tudo o que você errou, por tema e parte do assunto.</span></div><div class="row">'+btn('colar','📋 Colar linhas','')+btn('novoErro','＋ Erro','pri')+'</div></div><div class="seg mb">'+[['hoje','Para hoje ('+(ac.length+rt.length)+')'],['caderno','Caderno ('+ativos().length+')'],['cards','Flashcards ('+cp.length+')'],['arm','Armadilhas ('+arm.length+')']].map(([k,n])=>btn('abaE',n,ab===k?'on':'',{k})).join('')+'</div>';
   const tm=e=>{ const t=T(e.topicId); return t?areaPill(t.area)+' <b>'+esc(t.name)+'</b>':'<b>Sem tema</b>'; }, cls=e=>{ const t=T(e.topicId); return t?AREA_CLS[t.area]:''; };
   if(ab==='hoje'){
-    const pf=subFracos().sort((a,b)=>reforcoFeito(a)-reforcoFeito(b)||b.n-a.n); if(pf.length) s+='<section class="card"><h2>🎯 Subtemas que se repetem</h2>'+pf.slice(0,6).map(x=>'<div class="row sb mt nw"><span><b>'+esc(x.sub)+'</b><br><span class="small muted">'+esc(x.t.name)+'</span></span><span class="pill '+(reforcoFeito(x)?'good':'bad')+'">'+(reforcoFeito(x)?'✓ reforço feito':x.n+' erros')+'</span></div>').join('')+'</section>';
+    if(adet.length) s+='<section class="card"><h2>A detalhar ('+adet.length+')</h2><p class="small muted" style="margin:2px 0 0">Diga onde errou enquanto está fresco. Sem obrigação.</p>'+adet.slice(0,6).map(x=>'<div class="row sb nw mt"><span><b>'+esc(T(x.topicId).name)+'</b><br><span class="small muted">'+x.c+' de '+x.q+' em '+brCurto(x.date)+' · '+pl(faltaDetalhar(x),'erro sem detalhe','erros sem detalhe')+'</span></span>'+btn('detS','Detalhar','sm',{s:x.id})+'</div>').join('')+'</section>';
+    const pf=subFracos().sort((a,b)=>reforcoFeito(a)-reforcoFeito(b)||b.n-a.n); if(pf.length) s+='<section class="card"><h2>🎯 Partes que se repetem</h2>'+pf.slice(0,6).map(x=>'<div class="row sb mt nw"><span><b>'+esc(x.sub)+'</b><br><span class="small muted">'+esc(x.t.name)+'</span></span><span class="pill '+(reforcoFeito(x)?'good':'bad')+'">'+(reforcoFeito(x)?'✓ reforço feito':x.n+' erros')+'</span></div>').join('')+'</section>';
     s+='<section class="card"><h2>O que fazer</h2>'+(ac.length?ac.slice(0,20).map(e=>'<div class="erro '+cls(e)+'"><div>'+(e.type==='confundiu'?'🔀 Montar uma tabela comparativa':'📖 Reler só este subtema')+'</div><p>'+tm(e)+(e.sub?' · '+esc(e.sub):'')+'</p>'+(e.rule?'<p class="small muted">'+esc(e.rule)+'</p>':'')+'<div class="row mt">'+btn('acaoE','✓ Feito','sm pri',{id:e.id})+btn('edE','Editar','sm ghost',{id:e.id})+'</div></div>').join(''):'<p class="empty">Nenhuma releitura pendente.</p>')+'</section>';
     s+='<section class="card"><h2>Testar de novo</h2><p class="small muted" style="margin:2px 0 0">Responda de cabeça antes de abrir.</p>'+(rt.length?rt.slice(0,15).map(e=>'<div class="erro '+cls(e)+'">'+tm(e)+'<p>'+esc(e.front||(e.sub?'O que você precisa lembrar sobre '+e.sub+'?':'Qual foi o erro neste tema?'))+'</p><details><summary>Ver resposta</summary><p>'+esc(e.back||e.rule||'Sem regra anotada. Toque em Editar para completar.')+'</p></details><div class="row mt">'+btn('teste','✓ Acertei','sm',{id:e.id,v:1})+btn('teste','✗ Errei','sm',{id:e.id,v:''})+btn('edE','Editar','sm ghost',{id:e.id})+'<span class="small muted">'+(e.hits||[]).length+' de 2 acertos</span></div></div>').join(''):'<p class="empty">Nada para testar hoje.</p>')+'</section>';
   }
@@ -1511,7 +1631,7 @@ AFTER.erros=()=>{ if($('#eL')) listaErros(); };
 ACTS.abaE=d=>{ S.ui.a=d.k; render(); };
 ACTS.fErro=(d,e)=>{ S.ui.fe[d.k]=e.value; listaErros(); };
 function listaErros(){ const f=S.ui.fe,n=norm(f.q), l=S.errors.filter(e=>!!e.out===!!f.o).filter(e=>{ const t=T(e.topicId); return (!f.a||(t&&t.area===f.a))&&(!f.m||e.type===f.m)&&(!n||norm([t&&t.name,e.sub,e.rule,e.front,e.back].join(' ')).includes(n)); }).sort((a,b)=>b.date.localeCompare(a.date));
-  $('#eL').innerHTML='<p class="small muted">'+pl(l.length,'erro','erros')+'</p>'+l.slice(0,80).map(e=>{ const t=T(e.topicId); return '<div class="erro '+(t?AREA_CLS[t.area]:'')+'"><div class="row sb"><span>'+(t?areaPill(t.area)+' <b>'+esc(t.name)+'</b>':'')+'</span><span class="pill">'+TIPOS[e.type].ic+' '+TIPOS[e.type].label+'</span></div>'+(e.sub?'<p><b>'+esc(e.sub)+'</b></p>':'')+(e.rule?'<p>'+esc(e.rule)+'</p>':'')+(e.front?'<div class="fc"><b>'+esc(e.front)+'</b><br>'+esc(e.back)+'</div>':'')+'<div class="row mt small muted">'+br(e.date)+' · '+(e.out?'resolvido em '+brCurto(e.out):(e.hits||[]).length+' de 2 acertos')+btn('edE','Editar','sm ghost',{id:e.id})+btn('delE','Apagar','sm ghost',{id:e.id})+'</div></div>'; }).join(''); }
+  $('#eL').innerHTML='<p class="small muted">'+pl(l.length,'erro','erros')+'</p>'+l.slice(0,80).map(e=>{ const t=T(e.topicId); return '<div class="erro '+(t?AREA_CLS[t.area]:'')+'"><div class="row sb"><span>'+(t?areaPill(t.area)+' <b>'+esc(t.name)+'</b>':'')+'</span><span class="pill">'+TIPOS[e.type].ic+' '+TIPOS[e.type].label+'</span></div>'+(e.sub?'<p><b>'+esc(e.sub)+(nErro(e)>1?' ×'+nErro(e):'')+'</b></p>':'')+(e.rule?'<p>'+esc(e.rule)+'</p>':'')+(e.front?'<div class="fc"><b>'+esc(e.front)+'</b><br>'+esc(e.back)+'</div>':'')+'<div class="row mt small muted">'+br(e.date)+' · '+(e.out?'resolvido em '+brCurto(e.out):erRap(e)?'sai quando você for bem no tema':(e.hits||[]).length+' de 2 acertos')+btn('edE',erRap(e)?'Escrever a regra':'Editar','sm ghost',{id:e.id})+btn('delE','Apagar','sm ghost',{id:e.id})+'</div></div>'; }).join(''); }
 ACTS.edE=d=>formErro(Object.assign({},S.errors.find(e=>e.id===d.id)));
 ACTS.delE=d=>acao(()=>{ S.errors=S.errors.filter(e=>e.id!==d.id); },'Erro apagado');
 ACTS.acaoE=d=>acao(()=>{ S.errors.find(e=>e.id===d.id).acaoOk=today(); },'Feito');
@@ -1537,10 +1657,12 @@ VIEWS.desempenho=()=>{
   s+='<div class="duas" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))"><section class="card"><h2 class="mb">Acerto por semana</h2>'+(g.q?grafLinha(w.map(x=>({p:x.p,x:brCurto(x.a),nome:'Semana de '+brCurto(x.a)})),R().meta,'Acerto por semana'):'<p class="empty">Aparece com os primeiros registros.</p>')+'</section><section class="card"><h2 class="mb">Questões por semana</h2>'+(g.q?grafBarras(w):'<p class="empty">Aparece com os primeiros registros.</p>')+'</section></div>';
   if(g.q) s+='<details class="card"><summary>Ver os números em tabela</summary><table><tr><th>Semana</th><th class="n">Questões</th><th class="n">Acerto</th></tr>'+w.map(x=>'<tr><td>'+brCurto(x.a)+'</td><td class="n">'+x.q+'</td><td class="n">'+(x.p==null?'—':x.p+'%')+'</td></tr>').join('')+'</table></details>';
   s+='<section class="card"><h2>🎯 Pontos fracos</h2>'+(pf.length?pf.slice(0,12).map(f=>'<button class="chip '+AREA_CLS[f.t.area]+'" style="margin-top:8px;padding:10px;font-size:.92rem" data-act="item" data-key="tema:'+f.t.id+'"><b>'+esc(f.sub||f.t.name)+'</b><small>'+(f.sub?esc(f.t.name)+' · ':'')+esc(f.txt)+'</small></button>').join(''):'<p class="empty">Nenhum por enquanto.</p>')+'</section>';
-  const te=S.errors.length; s+='<section class="card"><h2>Por que você erra</h2>'+(te?Object.entries(TIPOS).map(([k,v])=>{ const n=S.errors.filter(e=>e.type===k).length; return '<div class="mt"><div class="row sb small"><span>'+v.ic+' '+v.label+'</span><b>'+Math.round(100*n/te)+'% <span class="muted">('+n+')</span></b></div><div class="bar"><i style="width:'+100*n/te+'%"></i></div></div>'; }).join(''):'<p class="empty">Registre erros para ver o padrão.</p>')+'</section>';
+  { const pa=S.ui.pa||'', l=porParte(S.errors.filter(e=>{ const t=T(e.topicId); return t&&(!pa||t.area===pa)&&e.date>=addDays(today(),-90); })), mx=l.length?l[0].n:1; s+='<section class="card"><h2>Onde você mais erra</h2><p class="small muted" style="margin:2px 0 8px">Partes do assunto, nos últimos 90 dias.</p><div class="seg">'+['',...AREAS].map(a=>btn('areaP',a?AREA_CURTA[a]:'Todas','sm'+(pa===a?' on':''),{a})).join('')+'</div>'+(l.length?l.slice(0,8).map(x=>'<div class="mt '+(pa?AREA_CLS[pa]:'')+'"><div class="row sb small"><span>'+esc(x.p)+'</span><b>'+pl(x.n,'erro','erros')+'</b></div><div class="bar"><i style="width:'+100*x.n/mx+'%"></i></div></div>').join(''):'<p class="empty">Aparece quando você disser onde errou, ao lançar as questões.</p>')+'</section>'; }
+  const te=soma(S.errors.map(nErro)); s+='<section class="card"><h2>Por que você erra</h2>'+(te?Object.entries(TIPOS).map(([k,v])=>{ const n=soma(S.errors.filter(e=>e.type===k).map(nErro)); return '<div class="mt"><div class="row sb small"><span>'+v.ic+' '+v.label+'</span><b>'+Math.round(100*n/te)+'% <span class="muted">('+n+')</span></b></div><div class="bar"><i style="width:'+100*n/te+'%"></i></div></div>'; }).join(''):'<p class="empty">Registre erros para ver o padrão.</p>')+'</section>';
   const l=S.topics.map(t=>({t,s:statsTema(t.id)})).filter(x=>x.s.q).sort((a,b)=>S.ui.o?b.s.p-a.s.p:a.s.p-b.s.p); s+='<section class="card"><div class="row sb"><h2>Por tema</h2>'+(l.length?btn('ordD',S.ui.o?'Ver piores primeiro':'Ver melhores primeiro','sm'):'')+'</div>'+(l.length?'<div class="tbl"><table><tr><th>Tema</th><th class="n">Questões</th><th>Últimas '+R().ultimas+'</th></tr>'+l.slice(0,S.ui.tudo?999:25).map(x=>'<tr><td><b>'+esc(x.t.name)+'</b><br><span class="small muted">'+AREA_CURTA[x.t.area]+'</span></td><td class="n">'+x.s.q+'</td><td>'+pctPill(x.s.p)+'</td></tr>').join('')+'</table></div>'+(l.length>25&&!S.ui.tudo?btn('tudoD','Mostrar todos ('+l.length+')','full mt'):''):'<p class="empty">Nada registrado ainda.</p>')+'</section>';
   return s;
 };
+ACTS.areaP=d=>{ S.ui.pa=d.a; render(); };
 ACTS.ordD=()=>{ S.ui.o=!S.ui.o; render(); }; ACTS.tudoD=()=>{ S.ui.tudo=true; render(); };
 function avisos(){
   const A=[], h=today(), g=stats(); if(!g.q) return A;
@@ -1578,10 +1700,11 @@ ACTS.delSim=d=>acao(()=>{ const x=S.sims.find(s=>s.id===d.id); S.sims=S.sims.fil
 
 /* ================== Registros ================== */
 const KN={pre:'teste',pos:'1ª parte',d1:'2ª parte',rev:'revisão',revp:'revisão (parte)',pula:'confirmação',curta:'versão curta',dose:'reforço',reforco:'reforço',misto:'bloco misto',tema:'avulso'};
-VIEWS.registros=()=>{ const l=S.sessions.slice().sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0)); return '<div class="row sb mb"><div><h1>Registros</h1><span class="muted">Tudo o que você lançou. Apagar aqui recalcula a revisão do tema.</span></div><div class="row">'+btn('colar','📋 Colar linhas')+btn('regAvulso','＋ Lançar questões','pri')+'</div></div><section class="card">'+(l.length?'<div class="tbl"><table><tr><th>Data</th><th>Tema</th><th class="n">Acertos</th><th></th></tr>'+l.slice(0,S.ui.tudo?9999:40).map(s=>{ const t=s.topicId&&T(s.topicId); return '<tr><td>'+brCurto(s.date)+'</td><td>'+(t?'<b>'+esc(t.name)+'</b>':areaPill(s.area))+'<br><span class="small muted">'+(KN[s.kind]||'questões')+(s.sub?' · '+esc(s.sub):'')+'</span></td><td class="n">'+s.c+'/'+s.q+'<br><span class="small muted">'+pct(s.c,s.q)+'%</span></td><td>'+btn('delS','Apagar','sm ghost',{id:s.id})+'</td></tr>'; }).join('')+'</table></div>'+(l.length>40&&!S.ui.tudo?btn('tudoD','Mostrar todos ('+l.length+')','full mt'):''):'<p class="empty">Nada lançado ainda.</p>')+'</section>'; };
+VIEWS.registros=()=>{ const l=S.sessions.slice().sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0)); return '<div class="row sb mb"><div><h1>Registros</h1><span class="muted">Tudo o que você lançou. Apagar aqui recalcula a revisão do tema.</span></div><div class="row">'+btn('colar','📋 Colar linhas')+btn('regAvulso','＋ Lançar questões','pri')+'</div></div><section class="card">'+(l.length?'<div class="tbl"><table><tr><th>Data</th><th>Tema</th><th class="n">Acertos</th><th></th></tr>'+l.slice(0,S.ui.tudo?9999:40).map(s=>{ const t=s.topicId&&T(s.topicId); return '<tr><td>'+brCurto(s.date)+'</td><td>'+(t?'<b>'+esc(t.name)+'</b>':areaPill(s.area))+'<br><span class="small muted">'+(KN[s.kind]||'questões')+(s.sub?' · '+esc(s.sub):'')+(errosSessao(s.id).length?' · errou '+esc(partesTxt(errosSessao(s.id))):'')+'</span>'+(t&&faltaDetalhar(s)&&s.date>=addDays(today(),-14)?'<br>'+btn('detS','Detalhar '+pl(faltaDetalhar(s),'erro','erros'),'sm',{s:s.id}):'')+'</td><td class="n">'+s.c+'/'+s.q+'<br><span class="small muted">'+pct(s.c,s.q)+'%</span></td><td>'+btn('delS','Apagar','sm ghost',{id:s.id})+'</td></tr>'; }).join('')+'</table></div>'+(l.length>40&&!S.ui.tudo?btn('tudoD','Mostrar todos ('+l.length+')','full mt'):''):'<p class="empty">Nada lançado ainda.</p>')+'</section>'; };
 ACTS.delS=d=>acao(()=>apagarSessao(d.id),'Registro apagado e revisão recalculada');
-ACTS.regAvulso=d=>{ const t=d.id&&T(d.id); abrir(topo('Lançar questões','Para o que você fez fora da agenda.')+'<div class="mt"><label for="rT">Tema</label><input id="rT" list="dlT" placeholder="Digite para buscar" value="'+(t?esc(AREA_CURTA[t.area]+': '+t.name):'')+'">'+dlTemas()+'</div><div class="row mt nw">'+passador('cQ','Questões','')+passador('cC','Acertos','')+'</div><div class="mt"><label for="rD">Data</label><input type="date" id="rD" value="'+today()+'" max="'+today()+'"></div><p id="cP" class="ctr b" style="min-height:1.5em"></p>'+btn('salvarAv','Salvar','pri big full')); };
-ACTS.salvarAv=()=>{ const t=acharTema($('#rT').value), q=+$('#cQ').value,c=+$('#cC').value,d=$('#rD').value||today(); if(!t) return toast('Escolha o tema da lista.'); if(!(q>0)||c>q||c<0) return toast('Confira as questões e os acertos.'); if(d>today()) return toast('A data não pode ser futura.'); fechar(); let r; acao(()=>r=registrar('tema',t,q,c,{date:d}),()=>r.msg); };
+ACTS.temaAv=(d,e)=>{ const t=acharTema(e.value); if(det&&det.t!==t){ det.t=t; det.l=[]; det.p=null; } renderDet(); };
+ACTS.regAvulso=d=>{ const t=d.id&&T(d.id); det={t:t||null,ja:0,l:[],p:null,total:0}; abrir(topo('Lançar questões','Para o que você fez fora da agenda.')+'<div class="mt"><label for="rT">Tema</label><input id="rT" data-chg="temaAv" list="dlT" placeholder="Digite para buscar" value="'+(t?esc(AREA_CURTA[t.area]+': '+t.name):'')+'">'+dlTemas()+'</div><div class="row mt nw">'+passador('cQ','Questões','')+passador('cC','Acertos','')+'</div><div class="mt"><label for="rD">Data</label><input type="date" id="rD" value="'+today()+'" max="'+today()+'"></div><p id="cP" class="ctr b" style="min-height:1.5em"></p><div id="dE" class="mb"></div>'+btn('salvarAv','Salvar','pri big full')); };
+ACTS.salvarAv=()=>{ const t=acharTema($('#rT').value), q=+$('#cQ').value,c=+$('#cC').value,d=$('#rD').value||today(); if(!t) return toast('Escolha o tema da lista.'); if(!(q>0)||c>q||c<0) return toast('Confira as questões e os acertos.'); if(d>today()) return toast('A data não pode ser futura.'); const D=det; if(D.t!==t) D.l=[]; fechar(); let r, mx; acao(()=>{ r=registrar('tema',t,q,c,{date:d}); mx=salvaDet(r.s,D); },()=>r.p+'%.'+mx+' '+r.msg); };
 
 /* ================== Pomodoro ================== */
 const PK=KEY+'-pomo'; let P={foco:25,pausa:5,fase:'foco',fim:null,resta:null,n:0,dia:null}, som=null;
