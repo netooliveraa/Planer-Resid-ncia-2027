@@ -1,6 +1,6 @@
 // Service worker: guarda o app para funcionar offline.
 // Ao publicar uma versão nova, troque o número abaixo (v2 -> v3...).
-const CACHE = 'residencia2027-v4';
+const CACHE = 'residencia2027-v5';
 const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
