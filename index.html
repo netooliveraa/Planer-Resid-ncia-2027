@@ -162,6 +162,7 @@ dialog{border:0;padding:0;border-radius:calc(var(--r)*1.3);background:var(--card
 .fim .maisQ h3{font-size:1.15rem}.repM{margin-top:4px;color:var(--ink)}
 .grE{border-top:1px solid var(--line);padding:6px 0}.grE summary{display:flex;gap:10px;align-items:center;color:var(--ink);list-style:none;min-height:48px}.grE summary::-webkit-details-marker{display:none}.grE .tx{flex:1;min-width:0}.grE small{display:block;color:var(--muted);font-weight:500}.grE summary::after{content:"›";color:var(--muted);font-size:1.3rem;transition:transform .15s}.grE[open] summary::after{transform:rotate(90deg)}#eL{margin-top:12px}
 .conqs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.conq{text-align:center;margin:0;display:flex;flex-direction:column;align-items:center;gap:4px}.conq small{color:var(--muted)}.conq .bar{width:100%;margin-top:auto}.conq .icC{font-size:2.3rem;line-height:1.2;filter:grayscale(1);opacity:.75}.conq.ok{border-color:var(--pri);background:var(--pri-soft)}.conq.ok .icC{filter:none;opacity:1}.conq.ok .pill{margin-top:auto}.conq.ok small{color:var(--ink)}
+.nuvB{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:99px;padding:3px 11px;font-size:.8rem;font-weight:600;min-height:28px}
 </style>
 </head>
 <body>
@@ -172,7 +173,7 @@ dialog{border:0;padding:0;border-radius:calc(var(--r)*1.3);background:var(--card
 <script>
 'use strict';
 /* ================== Constantes ================== */
-const APP_VERSION = '1.5';
+const APP_VERSION = '1.6';
 const KEY = 'residencia2027';
 const KEY_ANTIGO = 'residencia2027-copia-v01';
 const AREAS = ['Clínica Médica','Cirurgia','Pediatria','Preventiva','Ginecologia e Obstetrícia'];
@@ -719,7 +720,8 @@ function load(){
   S = estadoVazio(); completarTemas(S); save();
 }
 let falhaSalvar = null;
-function save(){ if(DEMO) return; try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ if(falhaSalvar) falhaSalvar(e); } }
+let aoSalvar = null; // a nuvem escuta aqui
+function save(auto){ if(DEMO) return; try{ const j=JSON.stringify(S); localStorage.setItem(KEY, j); if(aoSalvar) aoSalvar(j,auto); }catch(e){ if(falhaSalvar) falhaSalvar(e); } }
 
 /* ================== Consultas ================== */
 let _tk=null,_tn=0,_tm=null,_ix=null;
@@ -1225,6 +1227,126 @@ function simular(ate, semente, op){
   }
   RELOGIO=h0;
 }
+/* ================== Nuvem: mesmos dados em todos os aparelhos ==================
+   Os dois valores abaixo só dizem qual é o projeto; não são senha. Quem protege os dados é o login
+   e a regra do servidor: cada conta só lê e grava o que está na própria pasta. */
+const NUVEM = {"projeto":"estudos-residencia-5ef93","chave":"AIzaSyBSP_C94pHH1ECBjF7tatebNV8ohubOWpI"};
+const NKEY = KEY+'-nuvem';
+const API = {conta:'https://identitytoolkit.googleapis.com/v1/accounts:', token:'https://securetoken.googleapis.com/v1/token', db:'https://firestore.googleapis.com/v1/'};
+
+/* ---------- juntar dois aparelhos: b = última versão comum, m = este aparelho, t = nuvem ---------- */
+const canon = x => { // texto estável para comparar, sem depender da ordem dos campos
+  if(x===undefined) return ''; if(x===null||typeof x!=='object') return JSON.stringify(x);
+  if(Array.isArray(x)) return '['+x.map(v=>canon(v)||'null').join(',')+']';
+  return '{'+Object.keys(x).filter(k=>x[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(x[k])).join(',')+'}';
+};
+const LISTA_UNICA = ['widgets','pausas']; // a ordem importa: vale a lista inteira de um dos lados
+function junta(b,m,t,meu,nome){
+  const cb=canon(b), cm=canon(m), ct=canon(t); if(cm===ct) return m; if(cm===cb) return t; if(ct===cb) return m;
+  if(Array.isArray(m)&&Array.isArray(t)&&!LISTA_UNICA.includes(nome)){
+    const id=x=>x&&typeof x==='object'?(x.id||x.k||canon(x)):canon(x), mp=l=>new Map((Array.isArray(l)?l:[]).map(x=>[id(x),x])), B=mp(b), M=mp(m), T_=mp(t), out=[];
+    for(const [k,x] of T_){ if(M.has(k)) out.push(junta(B.get(k),M.get(k),x,meu)); else if(!B.has(k)) out.push(x); }
+    for(const [k,x] of M) if(!T_.has(k)&&!B.has(k)) out.push(x);
+    return out;
+  }
+  const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+  if(obj(m)&&obj(t)){ const o={}, bb=obj(b)?b:{}; for(const k of new Set([...Object.keys(t),...Object.keys(m)])){ const v=junta(bb[k],m[k],t[k],meu,k); if(v!==undefined) o[k]=v; } return o; }
+  if(m===undefined) return t; if(t===undefined) return m; return meu?m:t;
+}
+function paraNuvem(s){ // o que é só deste aparelho (aba aberta, contador em andamento) não sobe
+  const o=JSON.parse(JSON.stringify(s)); for(const k of ['ui','run','lastBackup']) delete o[k]; for(const d of Object.keys(o.days||{})) if(!Object.keys(o.days[d]).length) delete o.days[d]; return o;
+}
+const semUso = s => !['sessions','errors','sims','traps','partes'].some(k=>(s[k]||[]).length) && !s.topics.some(t=>t.studied||t.fl) && !Object.values(s.days||{}).some(d=>(d.feitos||[]).length);
+function mesmosIds(m,t){ // cada aparelho cria os temas com códigos próprios: aqui o mesmo tema passa a ter o mesmo código
+  const nome=x=>x.area+'|'+norm(x.name), T_=new Map(t.topics.map(x=>[nome(x),x.id])), ja=new Set(t.topics.map(x=>x.id)), troca=new Map();
+  for(const x of m.topics){ const id=T_.get(nome(x)); if(id&&id!==x.id&&!ja.has(x.id)) troca.set(x.id,id); }
+  return troca.size ? JSON.parse(JSON.stringify(m).replace(/[a-z0-9]{4,16}/g,x=>troca.get(x)||x)) : m;
+}
+function juntarEstados(b,m,t,meu){ // devolve o estado junto e refaz a agenda dos temas lançados nos dois lados
+  m=mesmosIds(m,t); const r=junta(b,m,t,meu); r.nid=t.nid;
+  const ms=new Set(m.sessions.map(s=>s.id)), ts=new Set(t.sessions.map(s=>s.id)), mexeu=new Set([...m.sessions.filter(s=>!ts.has(s.id)),...t.sessions.filter(s=>!ms.has(s.id))].map(s=>s.topicId).filter(Boolean));
+  r.sessions.sort((a,b)=>(a.ts||0)-(b.ts||0)); return {r,mexeu};
+}
+
+/* ---------- compactar ---------- */
+const emB64 = u => { let s=''; for(let i=0;i<u.length;i+=8192) s+=String.fromCharCode.apply(null,u.subarray(i,i+8192)); return btoa(s); };
+const deB64 = b => Uint8Array.from(atob(b.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const fluxo = async (u,f) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(f)).arrayBuffer());
+async function empacotar(o){ const u=new TextEncoder().encode(JSON.stringify(o)); return emB64(typeof CompressionStream==='undefined'?u:await fluxo(u,new CompressionStream('gzip'))); }
+async function abrirPacote(b){ let u=deB64(b); if(u[0]===0x1f&&u[1]===0x8b){ if(typeof DecompressionStream==='undefined') throw new Error('atualize o navegador deste aparelho'); u=await fluxo(u,new DecompressionStream('gzip')); } return JSON.parse(new TextDecoder().decode(u)); }
+
+/* ---------- conta ---------- */
+let N=null, baseTx=null, baseO=null, idT=null, idAte=0; // N = {rt,uid,email,base,rev,ver,mod,quando}
+const lerN = () => { try{ N=JSON.parse(localStorage.getItem(NKEY)||'null')||{}; }catch(e){ N={}; } };
+const gravaN = () => localStorage.setItem(NKEY,JSON.stringify(N));
+const ligada = () => !!(NUVEM.projeto&&N&&N.rt);
+const ERRO_CONTA = {EMAIL_EXISTS:'Já existe uma conta com esse e-mail. Toque em Entrar.',INVALID_LOGIN_CREDENTIALS:'E-mail ou senha não conferem.',INVALID_PASSWORD:'E-mail ou senha não conferem.',EMAIL_NOT_FOUND:'E-mail ou senha não conferem.',INVALID_EMAIL:'Confira o e-mail.',MISSING_PASSWORD:'Digite a senha.',WEAK_PASSWORD:'A senha precisa ter pelo menos 8 caracteres.',TOO_MANY_ATTEMPTS_TRY_LATER:'Muitas tentativas. Espere alguns minutos.',ADMIN_ONLY_OPERATION:'A criação de contas está fechada. Toque em Entrar.',OPERATION_NOT_ALLOWED:'Falta ativar o login por e-mail e senha no Firebase.',CONFIGURATION_NOT_FOUND:'Falta ativar o login por e-mail e senha no Firebase.'};
+async function pede(url,op){ const c=new AbortController(), t=setTimeout(()=>c.abort(),25000); try{ const r=await fetch(url,Object.assign({signal:c.signal,cache:'no-store'},op)); const tx=await r.text(); let j={}; try{ j=JSON.parse(tx); }catch(e){} if(!r.ok){ const e=new Error((j.error&&(j.error.message||j.error.status))||('erro '+r.status)); e.http=r.status; e.st=j.error&&j.error.status; throw e; } return j; } finally{ clearTimeout(t); } }
+async function contaApi(acaoC,corpo){ try{ return await pede(API.conta+acaoC+'?key='+NUVEM.chave,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(corpo)}); }catch(e){ if(!e.http) throw new Error('Sem internet agora. Tente de novo daqui a pouco.'); throw new Error(ERRO_CONTA[String(e.message).split(' ')[0]]||'Não deu certo: '+e.message); } }
+async function entrarNuvem(email,senha,nova){
+  const j=await contaApi(nova?'signUp':'signInWithPassword',{email,password:senha,returnSecureToken:true});
+  lerN(); if(N.uid!==j.localId) N={}; Object.assign(N,{rt:j.refreshToken,uid:j.localId,email:j.email,sair:undefined}); idT=j.idToken; idAte=Date.now()+(+j.expiresIn-120)*1000; gravaN();
+}
+async function meuToken(){
+  if(idT&&Date.now()<idAte) return idT;
+  try{ const j=await pede(API.token+'?key='+NUVEM.chave,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(N.rt)}); idT=j.id_token; idAte=Date.now()+(+j.expires_in-120)*1000; if(j.refresh_token!==N.rt){ N.rt=j.refresh_token; gravaN(); } return idT; }
+  catch(e){ if(e.http===400||e.http===403) e.login=/TOKEN_EXPIRED|USER_|INVALID_REFRESH/.test(e.message); throw e; }
+}
+const raizDb = () => 'projects/'+NUVEM.projeto+'/databases/(default)/documents', docN = () => raizDb()+'/pessoas/'+N.uid;
+const db = async (cam,op) => { const t=await meuToken(); return pede(API.db+cam,Object.assign({headers:{authorization:'Bearer '+t,'content-type':'application/json'}},op)); };
+
+/* ---------- sincronizar ---------- */
+let stN='', ocupadoN=false, denovoN=false, timerN=null, forcaN=false, ultimoRaw=null;
+const estN = x => { stN=x; if(typeof pintaNuvem==='function') pintaNuvem(); };
+const agendaSync = ms => { if(!ligada()||DEMO) return; clearTimeout(timerN); timerN=setTimeout(sincronizar,ms); };
+const mexendo = () => typeof document!=='undefined'&&($('#dlg').open||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName)&&document.activeElement.type!=='checkbox');
+function outraAba(){ // outra aba deste navegador pode ter gravado enquanto esta dormia
+  const raw=localStorage.getItem(KEY); if(raw&&ultimoRaw&&raw!==ultimoRaw){ const ui=S.ui; S=migrar(JSON.parse(raw)); S.ui=ui; ultimoRaw=raw; snap=null; render(); } const u=N&&N.uid; lerN(); if(u!==N.uid) idT=null;
+}
+function aplicar(novo){ const ui=S.ui, run=S.run, lb=S.lastBackup; S=migrar(JSON.parse(JSON.stringify(novo))); S.ui=ui; S.run=run; if(lb) S.lastBackup=lb; snap=null; }
+async function sincronizar(){
+  if(!ligada()||DEMO) return; if(ocupadoN){ denovoN=true; return; } if(typeof navigator!=='undefined'&&navigator.onLine===false) return estN('off');
+  ocupadoN=true; denovoN=false; let espera=0; if(stN!=='ok') estN('indo');
+  try{ outraAba(); const quem=N.uid; let ok=false;
+    for(let v=0;v<6&&!ok;v++){
+      if(baseTx!==(N.base||null)){ baseO=N.base?await abrirPacote(N.base):null; baseTx=N.base||null; }
+      let rem=null; try{ rem=await db(docN()+'?mask.fieldPaths=mod'); }catch(e){ if(e.http!==404) throw e; }
+      if(rem&&(!baseO||!S.nid||S.nid!==baseO.nid)) N.rev='conferir'; // este aparelho perdeu o histórico em comum: baixa e junta, nunca apaga
+      if(rem&&rem.updateTime!==N.rev){
+        const doc=await db(docN()), f=doc.fields, tx=f.d.bytesValue, R_=await abrirPacote(tx); if((R_.v||0)>S.v) throw new Error('há uma versão mais nova do app: feche e abra de novo');
+        if(DEMO||N.uid!==quem) return; if(mexendo()){ espera=2500; estN('ok'); return; } // não troca a tela no meio de um lançamento
+        const eu=paraNuvem(S), encolheu=baseO&&!forcaN&&baseO.sessions.length>=4&&S.sessions.length<baseO.sessions.length*.5, comum=baseO&&S.nid&&S.nid===baseO.nid&&S.nid===R_.nid&&!encolheu?baseO:null;
+        let mudou=true, mexeu=new Set();
+        if(comum&&canon(eu)===canon(comum)) aplicar(R_); // nada novo aqui
+        else if(!comum&&semUso(eu)) aplicar(R_); // aparelho vazio nunca apaga: ele recebe
+        else if(!comum&&semUso(R_)){ const x=mesmosIds(eu,R_); x.nid=R_.nid; aplicar(x); }
+        else { const j=juntarEstados(comum,eu,R_,!!comum&&(N.mod||0)>+f.mod.integerValue); aplicar(j.r); mexeu=j.mexeu; for(const id of mexeu) if(T(id)) agendarTema(T(id)); }
+        virarDia(); organizar(); save(1); Object.assign(N,{base:tx,rev:doc.updateTime,ver:f.ver.stringValue}); baseTx=tx; baseO=R_; gravaN(); if(mudou){ aplicarTema(); render(); }
+      }
+      if(!rem&&semUso(S)&&!S.perfil.ok){ N.quando=Date.now(); gravaN(); ok=true; break; }
+      if(!rem) N.rev=null; if(!S.nid){ S.nid=uid(); snap=null; save(1); }
+      const eu=paraNuvem(S); if(rem&&baseO&&canon(eu)===canon(baseO)){ ok=true; break; }
+      if(rem&&baseO&&!forcaN&&baseO.sessions.length>=4&&eu.sessions.length<baseO.sessions.length*.5){ delete S.nid; N.rev='conferir'; continue; } // sumiu metade dos registros sem a pessoa pedir: junta em vez de apagar
+      const tx=await empacotar(eu), n=tx.length*.75; if(n>1000000) throw new Error('os dados passaram do limite da nuvem');
+      const campo=(d,s,ver)=>({d:{bytesValue:d},mod:{integerValue:String(N.mod||Date.now())},n:{integerValue:String(s.sessions.length)},ver:{stringValue:ver}});
+      const w=[{update:{name:docN(),fields:campo(tx,eu,today())},currentDocument:rem?{updateTime:N.rev}:{exists:false}}];
+      if(rem&&baseO&&N.ver&&N.ver!==today()&&!semUso(baseO)) w.push({update:{name:docN()+'/versoes/'+N.ver,fields:campo(N.base,baseO,N.ver)}}); // guarda como estava no último dia
+      try{ const r=await db(raizDb()+':commit',{method:'POST',body:JSON.stringify({writes:w})}); if(N.uid!==quem) return; Object.assign(N,{base:tx,rev:r.writeResults[0].updateTime||r.commitTime,ver:today()}); baseTx=tx; baseO=eu; forcaN=false; gravaN(); ok=true; }
+      catch(e){ if(!(e.http===409||e.st==='FAILED_PRECONDITION'||e.st==='ABORTED'||e.st==='ALREADY_EXISTS')) throw e; } // outro aparelho gravou antes: baixa, junta e tenta de novo
+    }
+    if(!ok) throw new Error('muita coisa mudando ao mesmo tempo'); N.quando=Date.now(); gravaN(); estN('ok');
+  }catch(e){ console.warn('nuvem',e.message); if(e.login){ estN('login'); } else if(!e.http&&(e.name==='TypeError'||e.name==='AbortError')){ estN('off'); espera=30000; } else { erroN=e.st==='PERMISSION_DENIED'?'o Firebase recusou: confira as regras':e.http===429?'limite gratuito do dia atingido, volta amanhã':e.message; estN('erro'); espera=60000; } }
+  finally{ ocupadoN=false; if(espera||denovoN) agendaSync(espera||800); }
+}
+let erroN='';
+async function listarVersoes(){ const l=[]; let p=''; do{ const r=await db(docN()+'/versoes?pageSize=300&mask.fieldPaths=n&mask.fieldPaths=mod'+(p?'&pageToken='+encodeURIComponent(p):'')); for(const d of r.documents||[]) l.push({id:d.name.split('/').pop(),n:+d.fields.n.integerValue,mod:+d.fields.mod.integerValue}); p=r.nextPageToken; }while(p); return l.sort((a,b)=>b.mod-a.mod); }
+async function guardarAgora(){ // foto do momento, antes de uma mudança grande
+  const d=new Date(), eu=paraNuvem(S), id='antes-'+today()+'-'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds()), tx=await empacotar(eu);
+  await db(raizDb()+':commit',{method:'POST',body:JSON.stringify({writes:[{update:{name:docN()+'/versoes/'+id,fields:{d:{bytesValue:tx},mod:{integerValue:String(Date.now())},n:{integerValue:String(eu.sessions.length)},ver:{stringValue:today()}}}}]})});
+}
+async function voltarVersao(id){ const f=(await db(docN()+'/versoes/'+id)).fields, o=await abrirPacote(f.d.bytesValue); await guardarAgora(); const nid=S.nid; aplicar(o); S.nid=nid; S.roll=null; virarDia(); forcaN=true; save(); aplicarTema(); render(); await sincronizar(); }
+lerN();
+
 /* ================== Interface: base ================== */
 const $ = s => document.querySelector(s);
 const VIEWS={}, AFTER={}, ACTS={};
@@ -1402,7 +1524,7 @@ function saudacao(){ const h=new Date().getHours(); return h<5?'Boa madrugada':h
 function hero(){
   const P=S.perfil, c=S.cfg, h=today(), info=semInfo(segunda(h)), f=diff(c.examDate,h);
   const sem=info.tipo==='antes'?'Bloco 1 começa '+extenso(c.inicio):info.bloco?'Semana '+info.k+' · bloco '+info.bloco+' de '+TOTAL_BLOCOS:'Semana '+info.k;
-  return '<section class="hero fina"><div class="tx"><h1>'+saudacao()+(P.nome?', '+esc(P.nome):'')+'! '+esc(S.tema.emoji||'')+'</h1><div class="fatos">'+(P.meta?'<span><b>🎯 '+esc(P.meta)+'</b></span>':'')+'<span>'+extenso(h)+'</span><span>'+sem+'</span></div></div><div class="conta"><div class="n">'+(f>=0?f:'✓')+'</div><div class="l">'+(f>=0?(f===1?'dia':'dias')+' para o '+esc(P.prova||'exame')+(c.examEst?' *':''):'prova realizada')+'</div></div></section>';
+  return '<section class="hero fina"><div class="tx"><h1>'+saudacao()+(P.nome?', '+esc(P.nome):'')+'! '+esc(S.tema.emoji||'')+'</h1><div class="fatos">'+(P.meta?'<span><b>🎯 '+esc(P.meta)+'</b></span>':'')+'<span>'+extenso(h)+'</span><span>'+sem+'</span>'+(NUVEM.projeto?'<button class="nuvB" data-act="nuvem" data-nuvem>'+textoNuvem()+'</button>':'')+'</div></div><div class="conta"><div class="n">'+(f>=0?f:'✓')+'</div><div class="l">'+(f>=0?(f===1?'dia':'dias')+' para o '+esc(P.prova||'exame')+(c.examEst?' *':''):'prova realizada')+'</div></div></section>';
 }
 function metricas(){
   const h=today(), f=questoesDia(h), t=Math.max(f+qPlan(h),papel(h)==='estudo'?totalDia(h):0), m=metaSemana(), a=stats(s=>s.date>=addDays(h,-30)), b=stats(s=>s.date<addDays(h,-30)&&s.date>=addDays(h,-60)), df=a.p!=null&&b.p!=null?a.p-b.p:null, e=S.topics.filter(t=>t.studied).length, n=S.topics.length, bl=blocosProgresso(), fb=bl.filter(x=>!x.falta.length).length, ds=[...diasEstudados()].filter(d=>d>=segunda(h)).length, cq=Object.keys(S.conq||{}).length, px=proximaConquista();
@@ -1479,7 +1601,7 @@ VIEWS.inicio=()=>{
   const l=agenda(), h=today(), seg=segunda(h), p=semAtual(), g=progresso(p); let s=hero()+'<!--sem-->';
   if(S.migrado&&!S.migrado.visto) s+='<div class="aviso good"><span>✅</span><div><b>Seus dados vieram junto.</b> '+pl(S.migrado.sessoes,'registro','registros')+' de questões e '+pl(S.migrado.erros,'erro','erros')+' da versão anterior. Uma cópia do que havia antes está em Config.<div class="mt">'+btn('migOk','Entendi','sm')+'</div></div></div>';
   if(!S.perfil.ok) s+='<section class="card"><h2>Deixe com a sua cara</h2><p class="muted small">Fica só neste aparelho. Dá para mudar tudo depois em Config.</p><div class="row"><div class="f"><label for="oNome">Como quer ser chamado?</label><input id="oNome" value="'+esc(S.perfil.nome)+'"></div><div class="f" style="flex:2 1 220px"><label for="oMeta">Seu objetivo</label><input id="oMeta" placeholder="ex.: Residência na área dos sonhos" value="'+esc(S.perfil.meta)+'"></div></div><div class="cores mt">'+CORES.map(c=>'<button class="cor '+(S.tema.cor===c?'on':'')+'" style="background:'+c+'" data-act="cor" data-c="'+c+'" aria-label="Cor '+c+'"></button>').join('')+'</div><div class="row mt">'+btn('onb','Salvar','pri')+'<button class="btn" data-tab="config">Mais opções</button></div></section>';
-  if(S.lastBackup?diff(h,S.lastBackup)>=14:S.sessions.length>=10) s+='<div class="aviso"><span>💾</span><div>'+(S.lastBackup?'Seu último backup tem '+diff(h,S.lastBackup)+' dias.':'Você ainda não fez backup.')+' Os dados ficam só neste aparelho. <button class="btn sm" data-act="exportar" style="margin-left:6px">Baixar backup</button></div></div>';
+  if(!ligada()&&!DEMO&&S.lastBackup?diff(h,S.lastBackup)>=14:!ligada()&&S.sessions.length>=10) s+='<div class="aviso"><span>💾</span><div>'+(S.lastBackup?'Seu último backup tem '+diff(h,S.lastBackup)+' dias.':'Você ainda não fez backup.')+' Os dados ficam só neste aparelho. <button class="btn sm" data-act="exportar" style="margin-left:6px">Baixar backup</button></div></div>';
   if(S.perfil.ok&&!S.viuComo) s+='<div class="aviso"><span>💡</span><div><b>O app agora monta tudo sozinho.</b> Em 2 minutos você entende como.<div class="mt"><button class="btn sm pri" data-tab="como">Como funciona</button></div></div></div>';
   const bl=p.bloco?blocosProgresso().find(x=>x.b===p.bloco):null;
   const sem='<section class="card semanaTopo"><div class="row sb"><div><h2>Minha semana'+(p.bloco?' · bloco '+p.bloco:'')+'</h2><span class="small muted">'+(bl?bl.f+' de '+bl.n+' temas do bloco fechados':g.n?g.f+' de '+pl(g.n,'tema feito','temas feitos'):TIPO_SEM[p.tipo])+'</span></div><div class="row" style="gap:6px"><button class="btn sm" data-tab="blocos">🧱 Fechar blocos</button><button class="btn sm" data-tab="semana">Abrir</button></div></div>'+linhaTempo(seg,p,3)+'</section>';
@@ -1632,6 +1754,7 @@ VIEWS.como=()=>{
   +c('✍️','Como registrar','<p>Toque em <b>Lançar resultado</b> e no número de acertos. Se errou alguma, diga a <b>parte do assunto</b> e o <b>motivo</b>: dois toques por erro. Sem tempo? Salve assim mesmo.</p>')
   +c('📓','Caderno de erros','<p>É para <b>consultar e criar flashcards</b>. Não conta no seu dia e não cobra nada.</p><p>Quando o erro se repete na mesma parte:</p><ul><li><b>1ª vez:</b> vire flashcard.</li><li><b>2ª vez:</b> o tema ganha 5 questões no próximo bloco misto.</li><li><b>3ª vez:</b> o app sugere reestudar só aquela parte. Você decide se puxa.</li></ul><p>Foi bem no tema sem repetir o erro? Ele sai dessa contagem.</p>')
   +c('🔁','Revisão','<p>Tema <b>abaixo de 80%</b> volta sozinho, e volta mais rápido quanto menor o acerto. Com <b>80% ou mais</b>, ele aparece só nas questões misturadas e nos simulados.</p>')
+  +(NUVEM.projeto?c('☁️','Todos os seus aparelhos','<p>Abra o mesmo link no celular ou tablet e entre com o seu e-mail e senha. Sem internet também funciona: o app guarda e sincroniza quando ela voltar.</p>'):'')
   +c('🏆','Conquistas','<p>Celebram o que você já fez. Dia parado não tira nada.</p>')
   +c('📝','Simulado e bloco misto','<p>Uma vez por semana entra um dos dois, no dia que você quiser. O simulado ocupa o dia todo, e a correção pode ficar para o dia seguinte. Ele é a cada 15 dias e passa a ser toda semana em julho.</p>')
   +c('☀️','Um dia de exemplo','<p>Dia normal, em março, com '+r.total2+' questões:</p><ul><li>20 de revisão de um tema que estava em 74%</li><li>'+r.d1Alta+' da 2ª parte do tema de ontem</li><li>Um tema novo: pré-teste de 10, aula e mais '+r.posAlta+'</li><li>Um tema com resumo: pré-teste de 10, leitura e mais '+r.posAltaRes+'</li><li>O resto em questões misturadas</li></ul>')
@@ -1803,14 +1926,14 @@ setInterval(()=>{ if(!P.fim) return; const r=restaP(); document.querySelectorAll
 /* ================== Config ================== */
 const ROT={'Mostrar os números':[['total1','Questões por dia, no ritmo puxado'],['total2','Questões por dia, depois'],['folga','A mais em dia de folga'],['teste','Pré-teste'],['posAlta','Tema importante: 1ª parte'],['d1Alta','Tema importante: 2ª parte'],['posMed','Tema médio, depois do pré-teste'],['temasPux','Temas por semana, no ritmo puxado'],['temasSem','Temas por semana, depois'],['meta','Meta de acerto (%)'],['cartoesDia','Flashcards novos por dia']]};
 VIEWS.config=()=>{
-  const c=S.cfg,t=S.tema,p=S.perfil, op=(k,l)=>'<div class="seg">'+l.map(([v,n])=>btn('tema',n,'sm'+(t[k]===v?' on':''),{k,v})).join('')+'</div>'; let s='<h1>Config</h1><p class="sub">Tudo fica salvo só neste aparelho.</p>';
+  const c=S.cfg,t=S.tema,p=S.perfil, op=(k,l)=>'<div class="seg">'+l.map(([v,n])=>btn('tema',n,'sm'+(t[k]===v?' on':''),{k,v})).join('')+'</div>'; let s='<h1>Config</h1><p class="sub">'+(ligada()?'O que você muda aqui vale em todos os seus aparelhos.':'Tudo fica salvo só neste aparelho.')+'</p>'; if(NUVEM.projeto) s+='<section class="card"><div class="row sb"><div><h2>☁️ Nuvem</h2><span class="small muted" data-nuvem="longo">'+textoNuvem(1)+'</span></div>'+btn('nuvem',ligada()?'Ver':'Ligar',ligada()?'':'pri')+'</div></section>';
   s+='<section class="card"><h2>🎨 Aparência</h2><h3 class="mt mb">Temas prontos</h3><div class="presets">'+PRESETS.map((x,i)=>{ const m=MODOS[x[1]]; return '<button class="preset" data-act="preset" data-i="'+i+'"><i><u style="background:'+m.bg+'"></u><u style="background:'+m.card+'"></u><u style="background:'+x[2]+'"></u></i>'+x[0]+'</button>'; }).join('')+'</div><h3 class="mt mb">Cor de destaque</h3><div class="cores">'+CORES.map(x=>'<button class="cor '+(t.cor===x?'on':'')+'" style="background:'+x+'" data-act="cor" data-c="'+x+'" aria-label="Cor '+x+'"></button>').join('')+'<input type="color" value="'+esc(t.cor)+'" data-chg="corLivre" aria-label="Outra cor"></div><h3 class="mt mb">Claro ou escuro</h3>'+op('modo',[['auto','Igual ao aparelho'],['claro','Claro'],['escuro','Escuro'],['preto','Preto'],['sepia','Sépia']])+'<h3 class="mt mb">Fundo</h3>'+op('fundo',[['liso','Liso'],['degrade','Degradê'],['aurora','Aurora'],['pontos','Pontinhos']])+'<h3 class="mt mb">Cantos</h3>'+op('raio',[['reto','Retos'],['suave','Suaves'],['redondo','Redondos']])+'<h3 class="mt mb">Tamanho da letra</h3>'+op('fonte',[['pequena','Pequena'],['normal','Normal'],['grande','Grande']])+'<h3 class="mt mb">Ícone</h3>'+op('emoji',['🩺','🤰','👶','🫀','🧠','🚑','⭐','🔥','🌵','🌊'].map(e=>[e,e]))+'</section>';
   s+='<section class="card"><h2>👤 Você e a prova</h2><div class="row mt"><div class="f"><label for="gN">Nome</label><input id="gN" value="'+esc(p.nome)+'"></div><div class="f" style="flex:2 1 220px"><label for="gM">Objetivo</label><input id="gM" value="'+esc(p.meta)+'" placeholder="ex.: Residência na área dos sonhos"></div></div><div class="row mt"><div class="f"><label for="gP">Prova principal</label><input id="gP" value="'+esc(p.prova)+'"></div><div class="f"><label for="gD">Data da prova</label><input type="date" id="gD" value="'+c.examDate+'"></div></div><label class="ck mt"><input type="checkbox" id="gE"'+(c.examEst?' checked':'')+'> A data ainda é uma estimativa</label><div class="mt">'+btn('salvarPerfil','Salvar','pri')+'</div></section>';
   s+='<section class="card"><h2>🧩 Widgets da tela inicial</h2>'+wgLista().map((w,i,a)=>'<div class="row sb nw" style="padding:7px 0;border-top:'+(i?1:0)+'px solid var(--line)"><label class="ck"><input type="checkbox" data-chg="wgOn" data-id="'+w.id+'"'+(w.on?' checked':'')+'> '+WG[w.id][0]+' '+WG[w.id][1]+'</label><span class="row nw" style="gap:4px"><button class="btn sm" data-act="wgMv" data-id="'+w.id+'" data-v="-1" aria-label="Subir"'+(i?'':' disabled')+'>↑</button><button class="btn sm" data-act="wgMv" data-id="'+w.id+'" data-v="1" aria-label="Descer"'+(i<a.length-1?'':' disabled')+'>↓</button></span></div>').join('')+'</section>';
   s+='<section class="card"><h2>🗓️ Cronograma</h2><div class="row mt"><div class="f"><label for="kI">Início do bloco 1</label><input type="date" id="kI" value="'+c.inicio+'"></div><div class="f"><label for="kF">Ritmo puxado até</label><input type="date" id="kF" value="'+c.fimPuxado+'"></div><div class="f"><label for="kP">Pausas depois dos blocos</label><input id="kP" value="'+c.pausas.join(', ')+'"></div><div class="f"><label for="kS">Dia preferido para o simulado</label><select id="kS">'+[1,2,3,4,5,6,0].map(n=>'<option value="'+n+'"'+(c.simDia===n?' selected':'')+'>'+DIAS[n]+'</option>').join('')+'</select></div><div class="f"><label for="kL">Folga preferida</label><select id="kL">'+[1,2,3,4,5,6,0].map(n=>'<option value="'+n+'"'+(c.livre===n?' selected':'')+'>'+DIAS[n]+'</option>').join('')+'</select></div></div><p class="small muted">Com essas datas, o bloco 26 termina em '+br(addDays(semanaDoBloco(26),6))+'. Mudar aqui remonta a semana atual sem apagar o que você já fez.</p>'+btn('salvarCron','Salvar cronograma','pri')+'</section>';
   s+='<section class="card"><h2>🔢 Quantidades</h2><p class="small muted">Já vêm ajustadas para o ano caber. Só mexa se quiser.</p>'+Object.entries(ROT).map(([g,l])=>'<details><summary>'+g+'</summary><div class="row" style="align-items:flex-end;margin:8px 0 12px">'+l.map(([k,n])=>'<div style="flex:1 1 150px"><label for="r_'+k+'">'+n+'</label><input id="r_'+k+'" type="number" step="any" min="0" data-chg="regra" data-k="'+k+'" value="'+R()[k]+'"></div>').join('')+'</div></details>').join('')+'<div class="mt">'+btn('regrasPadrao','Voltar aos números originais','sm')+'</div></section>';
   let ant=null; try{ ant=localStorage.getItem(KEY_ANTIGO); }catch(e){}
-  s+='<section class="card"><h2>💾 Backup</h2><p class="small muted">Para levar tudo para outro aparelho: baixe aqui e importe lá.'+(S.lastBackup?' Último: '+br(S.lastBackup)+'.':'')+'</p><div class="row">'+btn('exportar','⬇️ Baixar backup','pri')+'<label class="btn" style="margin:0;color:inherit;font-size:1rem;display:inline-flex;align-items:center;cursor:pointer">⬆️ Importar<input type="file" accept=".json,application/json" data-chg="importar" style="position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0"></label>'+(ant?btn('baixarAntigo','Baixar dados da versão antiga','sm'):'')+'</div></section>';
+  s+='<section class="card"><h2>💾 Backup</h2><p class="small muted">'+(ligada()?'A nuvem já guarda tudo sozinha. Este arquivo é uma cópia extra.':'Para levar tudo para outro aparelho: baixe aqui e importe lá.')+''+(S.lastBackup?' Último: '+br(S.lastBackup)+'.':'')+'</p><div class="row">'+btn('exportar','⬇️ Baixar backup','pri')+'<label class="btn" style="margin:0;color:inherit;font-size:1rem;display:inline-flex;align-items:center;cursor:pointer">⬆️ Importar<input type="file" accept=".json,application/json" data-chg="importar" style="position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0"></label>'+(ant?btn('baixarAntigo','Baixar dados da versão antiga','sm'):'')+'</div></section>';
   s+='<section class="card"><h2>🧪 Testar</h2><p class="small muted">Mostra o app cheio, com dados inventados, sem tocar nos seus.</p><div class="row">'+(DEMO?btn('sairDemo','Sair da demonstração'):btn('demo','Ver demonstração'))+(DEMO?'':btn('zerar','Apagar tudo e começar do zero','bad'))+'</div></section>';
   return s+'<p class="small muted ctr">Residência 2027 · versão '+APP_VERSION+' · '+S.topics.length+' temas · '+S.sessions.length+' registros</p>';
 };
@@ -1825,20 +1948,43 @@ ACTS.regra=(d,e)=>{ const v=+String(e.value).replace(',','.'); if(!(v>0)){ e.val
 ACTS.regrasPadrao=()=>acao(()=>{ S.regras={}; replanejar(); },'Números originais de volta');
 ACTS.exportar=()=>{ if(DEMO) return toast('Saia da demonstração para baixar os seus dados.'); S.lastBackup=today(); save(); baixar(JSON.stringify(S),'residencia2027-backup-'+today()+'.json','application/json'); render(); toast('Backup baixado'); };
 ACTS.baixarAntigo=()=>baixar(localStorage.getItem(KEY_ANTIGO),'residencia2027-versao-antiga.json','application/json');
-ACTS.importar=(d,e)=>{ const f=e.files[0]; if(!f) return; if(DEMO) return toast('Saia da demonstração primeiro.'); f.text().then(x=>{ const o=JSON.parse(x); if(!Array.isArray(o.topics)||!Array.isArray(o.sessions)) throw new Error('não parece um backup do app'); if(!confirm('Trocar os dados deste aparelho pelos do arquivo? ('+o.sessions.length+' registros)')) return; acao(()=>{ S=migrar(o); S.roll=null; virarDia(); aplicarTema(); },'Backup importado'); }).catch(er=>toast('Não consegui importar: '+er.message)); e.value=''; };
-ACTS.zerar=()=>{ if(!confirm('Apagar todos os registros, erros e simulados deste aparelho? Baixe um backup antes se quiser guardar.')) return; acao(()=>{ const n=estadoVazio(); n.tema=S.tema; n.perfil=S.perfil; n.cfg=S.cfg; n.widgets=S.widgets; n.regras=S.regras; S=n; completarTemas(S); virarDia(); },'Começando do zero'); };
+ACTS.importar=(d,e)=>{ const f=e.files[0]; if(!f) return; if(DEMO) return toast('Saia da demonstração primeiro.'); f.text().then(x=>{ const o=JSON.parse(x); if(!Array.isArray(o.topics)||!Array.isArray(o.sessions)) throw new Error('não parece um backup do app'); if(!confirm(ligada()?'Juntar os '+o.sessions.length+' registros do arquivo com os que estão na nuvem?':'Trocar os dados deste aparelho pelos do arquivo? ('+o.sessions.length+' registros)')) return; if(ligada()) delete o.nid; acao(()=>{ S=migrar(o); S.roll=null; virarDia(); aplicarTema(); },'Backup importado'); }).catch(er=>toast('Não consegui importar: '+er.message)); e.value=''; };
+ACTS.zerar=async()=>{ const nv=ligada(); if(!confirm(nv?'Apagar todos os registros, erros e simulados em TODOS os seus aparelhos? A versão de agora fica guardada na nuvem, caso se arrependa.':'Apagar todos os registros, erros e simulados deste aparelho? Baixe um backup antes se quiser guardar.')) return;
+  if(nv) try{ await guardarAgora(); }catch(e){ return toast('Preciso de internet para guardar a versão atual antes de apagar.'); }
+  acao(()=>{ const n=estadoVazio(); n.tema=S.tema; n.perfil=S.perfil; n.cfg=S.cfg; n.widgets=S.widgets; n.regras=S.regras; if(nv){ n.nid=S.nid; const v=new Map(S.topics.map(t=>[t.area+'|'+norm(t.name),t.id])); completarTemas(n); for(const t of n.topics) t.id=v.get(t.area+'|'+norm(t.name))||t.id; forcaN=true; } S=n; completarTemas(S); virarDia(); },'Começando do zero'); };
+
+/* ================== Nuvem na tela ================== */
+const horaN=()=>{ if(!N.quando) return ''; const d=new Date(N.quando), h=pad(d.getHours())+':'+pad(d.getMinutes()); return iso(d)===iso(new Date())?h:brCurto(iso(d))+' às '+h; };
+function textoNuvem(longo){ if(!ligada()) return longo?'Use o mesmo app no computador, celular e tablet, com backup automático.':'☁️ Ligar a nuvem'; const q=horaN();
+  return ({off:longo?'Sem internet. Está tudo guardado aqui e sobe sozinho quando ela voltar.':'📴 Sem internet, guardado aqui',indo:longo?'Sincronizando…':'🔄 Sincronizando…',login:longo?'Precisa entrar de novo.':'⚠️ Entrar de novo',erro:longo?'Não sincronizou: '+esc(erroN)+'. Está tudo guardado aqui.':'⚠️ Nuvem com problema'})[stN]||(longo?'Tudo sincronizado'+(q?', última vez '+q:'')+'.':'☁️ Sincronizado'+(q?' '+q:'')); }
+function pintaNuvem(){ document.querySelectorAll('[data-nuvem]').forEach(e=>{ const x=textoNuvem(e.dataset.nuvem==='longo'); if(e.innerHTML!==x) e.innerHTML=x; }); }
+ACTS.nuvem=()=>{ if(DEMO) return toast('Saia da demonstração primeiro.');
+  if(ligada()&&stN!=='login') return abrir(topo('☁️ Nuvem',esc(N.email))+'<p data-nuvem="longo">'+textoNuvem(1)+'</p><div class="row">'+btn('syncJa','🔄 Sincronizar agora','pri')+btn('versoes','🕰️ Voltar a uma versão anterior')+'</div><p class="small muted mt">Para usar em outro aparelho, abra o mesmo link lá e entre com este e-mail e a sua senha.</p>'+btn('sairN','Sair neste aparelho','sm ghost'));
+  abrir(topo('☁️ '+(stN==='login'?'Entrar de novo':'Ligar a nuvem'),'O mesmo e-mail e a mesma senha em todos os aparelhos.')+'<form id="fN" class="mt"><label for="nE">E-mail</label><input id="nE" type="email" autocomplete="username" value="'+esc(N.email||'')+'"><label for="nS" class="mt">Senha (pelo menos 8 caracteres)</label><input id="nS" type="password" autocomplete="current-password"><p id="nM" class="small b" role="alert" style="min-height:1.4em;margin:8px 0"></p>'+btn('entraN','Entrar','pri big full')+'<div class="mt">'+btn('criaN','É a primeira vez: criar a conta','full')+'</div><div class="ctr mt">'+btn('senhaN','Esqueci a senha','sm ghost')+'</div></form>');
+  $('#fN').addEventListener('submit',e=>{ e.preventDefault(); }); };
+async function contaN(nova){ const e=$('#nE').value.trim(), s=$('#nS').value, m=x=>{ if($('#nM')) $('#nM').textContent=x; }; if(!e||!s) return m('Preencha o e-mail e a senha.'); if(nova&&s.length<8) return m('A senha precisa ter pelo menos 8 caracteres.'); m('Um instante…');
+  try{ await entrarNuvem(e,s,nova); fechar(); stN='indo'; render(); const n0=S.sessions.length; await sincronizar(); if(stN==='ok') toast(S.sessions.length>n0?'Pronto! Seus dados chegaram neste aparelho.':'Pronto! Tudo guardado na nuvem.'); render(); }catch(er){ m(er.message); } }
+ACTS.entraN=()=>contaN(false); ACTS.criaN=()=>contaN(true);
+ACTS.senhaN=async()=>{ const e=$('#nE').value.trim(); if(!e) return $('#nM').textContent='Digite o e-mail acima primeiro.'; try{ await contaApi('sendOobCode',{requestType:'PASSWORD_RESET',email:e}); $('#nM').textContent='Se houver conta com esse e-mail, chegou uma mensagem para trocar a senha. Olhe também o spam.'; }catch(er){ $('#nM').textContent=er.message; } };
+ACTS.syncJa=async()=>{ fechar(); await sincronizar(); toast(stN==='ok'?'Tudo sincronizado':textoNuvem(1)); };
+ACTS.sairN=()=>{ if(!confirm('Sair da nuvem neste aparelho? Os dados continuam aqui e na nuvem.')) return; fechar(); N={email:N.email}; idT=null; stN=''; gravaN(); render(); toast('Este aparelho saiu da nuvem'); };
+ACTS.versoes=async()=>{ abrir(topo('🕰️ Versões guardadas','Uma por dia de uso. Voltar a uma delas vale em todos os aparelhos.')+'<p class="empty" id="vL">Buscando…</p>'); try{ const l=await listarVersoes(); $('#vL').outerHTML='<div id="vL">'+(l.map(v=>{ const d=new Date(v.mod); return '<div class="row sb nw" style="padding:9px 0;border-top:1px solid var(--line)"><span><b>'+(v.id.startsWith('antes')?'Antes de uma mudança grande':extenso(v.id))+'</b><br><span class="small muted">'+brCurto(iso(d))+' às '+pad(d.getHours())+':'+pad(d.getMinutes())+' · '+pl(v.n,'registro','registros')+'</span></span>'+btn('voltaV','Voltar','sm',{id:v.id})+'</div>'; }).join('')||'<p class="empty">Ainda não há versão anterior. A primeira aparece no segundo dia de uso.</p>')+'</div>'; }catch(e){ if($('#vL')) $('#vL').textContent='Não consegui buscar agora. Confira a internet.'; } };
+ACTS.voltaV=async d=>{ if(!confirm('Voltar a esta versão em todos os aparelhos? A de agora também fica guardada.')) return; fechar(); try{ await voltarVersao(d.id); toast('Pronto, voltei para aquela versão'); }catch(e){ toast('Não consegui voltar: '+e.message); } };
 
 /* ================== Demonstração ================== */
 let guardado=null;
-ACTS.demo=()=>{ guardado=S; DEMO=true; const n=estadoVazio(); n.tema=Object.assign({},S.tema); n.perfil=Object.assign({},S.perfil,{ok:true,nome:S.perfil.nome||'futuro R1',meta:S.perfil.meta||'Residência médica'}); n.widgets=S.widgets; S=n; completarTemas(S); simular('2027-03-11',777,{zero:0.08,puxado:0.12,folga:0.12}); RELOGIO='2027-03-11'; S.lastBackup=RELOGIO; S.ui={tab:'inicio'}; S.viuComo=true; organizar(); render(); scrollTo(0,0); };
+ACTS.demo=()=>{ if(ocupadoN) return setTimeout(ACTS.demo,400); guardado=S; DEMO=true; const n=estadoVazio(); n.tema=Object.assign({},S.tema); n.perfil=Object.assign({},S.perfil,{ok:true,nome:S.perfil.nome||'futuro R1',meta:S.perfil.meta||'Residência médica'}); n.widgets=S.widgets; S=n; completarTemas(S); simular('2027-03-11',777,{zero:0.08,puxado:0.12,folga:0.12}); RELOGIO='2027-03-11'; S.lastBackup=RELOGIO; S.ui={tab:'inicio'}; S.viuComo=true; organizar(); render(); scrollTo(0,0); };
 ACTS.sairDemo=()=>{ S=guardado; guardado=null; DEMO=false; RELOGIO=null; S.ui={tab:'inicio'}; virarDia(); aplicarTema(); render(); scrollTo(0,0); };
 
 let eraLargo=largo(); addEventListener('resize',()=>{ if(largo()!==eraLargo){ eraLargo=largo(); if(!$('#dlg').open&&S.ui.tab==='inicio') render(); } });
 /* ================== Início do app ================== */
-load(); virarDia(); save(); aplicarTema(); render();
-const confereDia=()=>{ if(!DEMO&&S.roll!==today()){ virarDia(); save(); if(!$('#dlg').open) render(); } };
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden) confereDia(); }); setInterval(confereDia,60000);
-addEventListener('storage',e=>{ if(e.key===KEY&&e.newValue&&!DEMO){ S=migrar(JSON.parse(e.newValue)); aplicarTema(); if(!$('#dlg').open) render(); } });
+load(); virarDia(); save(1); aplicarTema(); render();
+ultimoRaw=localStorage.getItem(KEY);
+aoSalvar=(j,auto)=>{ if(j===ultimoRaw) return; ultimoRaw=j; if(!auto&&ligada()){ N.mod=Date.now(); gravaN(); } agendaSync(2500); };
+setTimeout(sincronizar,300); setInterval(()=>{ if(!document.hidden) sincronizar(); },30000); addEventListener('online',()=>agendaSync(300)); addEventListener('offline',()=>ligada()&&estN('off'));
+const confereDia=()=>{ if(!DEMO&&S.roll!==today()){ virarDia(); save(1); if(!$('#dlg').open) render(); } };
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ confereDia(); agendaSync(100); } else if(timerN) sincronizar(); }); setInterval(confereDia,60000);
+addEventListener('storage',e=>{ if(e.key===NKEY&&!DEMO){ lerN(); pintaNuvem(); } if(e.key===KEY&&e.newValue&&!DEMO){ ultimoRaw=e.newValue; snap=null; S=migrar(JSON.parse(e.newValue)); aplicarTema(); if(!$('#dlg').open) render(); } });
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
   const tinha=!!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').catch(()=>{});
   navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(tinha) $('#nova').style.display='flex'; });
